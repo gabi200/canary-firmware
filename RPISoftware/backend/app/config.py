@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     default_building_id: str = "bld_live"  # where auto-registered nodes land
     default_zone_id: str = "zone_live"
     demo_building_id: str = "bld_007"
+    demo_actuate_real_devices: bool = False
     live_building_id: str = "bld_live"
     live_zone_id: str = "zone_live"
     demo_base_prefix: str = "demo-"  # MQTT base prefix of the simulated demo nodes

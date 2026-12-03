@@ -24,9 +24,9 @@ export function IncidentReplayScrubber({
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
-    setIdx(Math.max(0, frames.length - 1));
+    setIdx(0);
     setPlaying(false);
-  }, [incidentId, frames.length]);
+  }, [incidentId]);
 
   useEffect(() => {
     if (!playing || frames.length <= 1) return;

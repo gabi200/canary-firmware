@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 
 from app.config import settings
 from app.db import SessionLocal
-from app.models import AuditLogEntry, EscalationDelivery, Notification
+from app.models import AuditLogEntry, EscalationDelivery, ExternalIntegration, Notification, Unit
 from app.notify import escalation
 from tests.conftest import auth_token, telemetry
 
@@ -86,11 +86,25 @@ async def _hdr(client, user: str) -> dict:
     return {"Authorization": f"Bearer {await auth_token(client, user)}"}
 
 
+@pytest.fixture
+async def live_client(client):
+    async with SessionLocal.begin() as session:
+        unit = await session.get(Unit, "unit_live")
+        unit.kind = "residential"
+        session.add(ExternalIntegration(building_id="bld_live", kind="arc", active=True))
+    return client
+
+
+def _live_gas_reading() -> dict:
+    doc = telemetry("dev_live_gas", "combustible_gas", 6000, zone_id="zone_live", unit_id="unit_live",
+                    seq=1, edge_state="alarm")
+    doc["location"].update(building_id="bld_live", floor_id="flr_live")
+    return doc
+
+
 async def _evacuating_incident(client) -> str:
-    """Critical kitchen gas: the incident runs through escalation into evacuation."""
-    resp = await client.post("/api/v1/telemetry", json=telemetry(
-        "dev_gas_kitchen", "combustible_gas", 6000, zone_id="zone_kitchen", unit_id="unit_0312",
-        seq=1, edge_state="alarm"))
+    """Critical gas in the live building runs through escalation into evacuation."""
+    resp = await client.post("/api/v1/telemetry", json=_live_gas_reading())
     assert resp.status_code == 200, resp.text
     await escalation.drain()
     return resp.json()["incident_id"]
@@ -103,7 +117,8 @@ async def _deliveries(incident_id: str) -> list[EscalationDelivery]:
         return list(rows.all())
 
 
-async def test_without_a_url_nothing_is_sent(client):
+async def test_without_a_url_nothing_is_sent(live_client):
+    client = live_client
     incident_id = await _evacuating_incident(client)
     assert await _deliveries(incident_id) == []
     async with SessionLocal() as s:  # the integration notification rows work exactly as before
@@ -111,12 +126,13 @@ async def test_without_a_url_nothing_is_sent(client):
                               .where(Notification.channel == "external")) > 0
 
 
-async def test_events_are_signed_and_carry_no_personal_data(client, partner):
+async def test_events_are_signed_and_carry_no_personal_data(live_client, partner):
+    client = live_client
     p = partner()
     ana = await _hdr(client, "ana")
     await client.patch("/api/v1/me", json={"phone": "0744 555 666"}, headers=ana)
     resp = await client.post("/api/v1/me/care-profiles", headers=ana, json={
-        "unit_id": "unit_0312", "display_name": "Bunica Maria", "is_self": False,
+        "unit_id": "unit_live", "display_name": "Bunica Maria", "is_self": False,
         "needs": ["wheelchair", "medical_device"], "note": NOTE, "consent": True})
     assert resp.status_code == 201, resp.text
     incident_id = await _evacuating_incident(client)
@@ -131,12 +147,12 @@ async def test_events_are_signed_and_carry_no_personal_data(client, partner):
         assert headers["x-canary-signature"] == expected
         assert set(event) == PAYLOAD_KEYS and set(event["incident"]) == INCIDENT_KEYS
         assert event["schema"] == "canary.escalation.v1"
-        assert event["building"] == {"id": "bld_007", "name": "Demo", "address": "Str. Exemplu 12, Bucuresti"}
+        assert event["building"] == {"id": "bld_live", "name": "Canary Live", "address": ""}
         assert (event["incident"]["id"], event["incident"]["hazard_type"]) == (incident_id, "combustible_gas")
-        assert event["incident"]["primary_zone_label"] == "Bucătărie"
+        assert event["incident"]["primary_zone_label"] == "Presentation"
         assert set(event["accounting"]) == {"occupancy_total", "accounted", "unaccounted", "needs_help",
                                             "priority_awaiting"}
-        assert event["priority"] == [{"unit_label": "Ap. 12", "floor_label": "Etaj 3",
+        assert event["priority"] == [{"unit_label": "Live", "floor_label": "Parter",
                                       "needs": ["wheelchair", "medical_device"], "status": "unknown"}]
         text = body.decode()
         for personal in ("Bunica", "Maria", NOTE, "Ana", "Popescu", "+40", "0744"):
@@ -157,7 +173,8 @@ async def test_events_are_signed_and_carry_no_personal_data(client, partner):
     assert all(set(a.detail) == {"state", "attempts", "status_code"} for a in audit)
 
 
-async def test_failed_attempts_are_retried_with_the_same_event_id(client, partner):
+async def test_failed_attempts_are_retried_with_the_same_event_id(live_client, partner):
+    client = live_client
     p = partner(fail_times=2)
     incident_id = await _evacuating_incident(client)
 
@@ -174,7 +191,8 @@ async def test_failed_attempts_are_retried_with_the_same_event_id(client, partne
     assert {(e["attempts"], e["last_status"], e["delivered"]) for e in listing} == {(3, 200, True)}
 
 
-async def test_timeouts_give_up_after_four_attempts_without_touching_the_incident(client, partner, monkeypatch):
+async def test_timeouts_give_up_after_four_attempts_without_touching_the_incident(live_client, partner, monkeypatch):
+    client = live_client
     partner(delay_s=0.5)
     monkeypatch.setattr(escalation, "TIMEOUT_S", 0.1)
     incident_id = await _evacuating_incident(client)
@@ -190,7 +208,8 @@ async def test_timeouts_give_up_after_four_attempts_without_touching_the_inciden
     assert incident["state"] == "evacuation"
 
 
-async def test_unreachable_partner_and_roles(client, partner, monkeypatch):
+async def test_unreachable_partner_and_roles(live_client, partner, monkeypatch):
+    client = live_client
     partner()
     monkeypatch.setattr(settings, "escalation_url", "http://127.0.0.1:9/canary")  # discard port: refused
     monkeypatch.setattr(escalation, "RETRY_DELAYS_S", (0,))
@@ -205,7 +224,7 @@ async def test_unreachable_partner_and_roles(client, partner, monkeypatch):
                              headers=await _hdr(client, "mihai"))).status_code == 404
 
 
-async def test_pending_events_survive_a_restart_and_old_ones_expire(client, partner, monkeypatch):
+async def test_pending_events_survive_a_restart_and_old_ones_expire(live_client, partner, monkeypatch):
     import asyncio
     from datetime import datetime, timedelta, timezone
 
@@ -214,11 +233,10 @@ async def test_pending_events_survive_a_restart_and_old_ones_expire(client, part
     from app.main import app, lifespan
     from app.models import EscalationOutbox
 
+    client = live_client
     p = partner(fail_times=1)
     monkeypatch.setattr(escalation, "RETRY_DELAYS_S", (0, 3600, 3600, 3600))  # the retry is an hour away
-    resp = await client.post("/api/v1/telemetry", json=telemetry(
-        "dev_gas_kitchen", "combustible_gas", 6000, zone_id="zone_kitchen", unit_id="unit_0312",
-        seq=1, edge_state="alarm"))
+    resp = await client.post("/api/v1/telemetry", json=_live_gas_reading())
     incident_id = resp.json()["incident_id"]
 
     async def outbox() -> list[EscalationOutbox]:

@@ -90,7 +90,9 @@ def demo_graph() -> Graph:
     return parse_graph(json.loads(GRAPH_PATH.read_text(encoding="utf-8")))
 
 
-def _shortest_to_exit(graph: Graph, start: str, blocked: set[str]) -> tuple[list[str], list[str], float] | None:
+def _shortest_to_exit(
+    graph: Graph, start: str, blocked: set[str], at_risk: set[str],
+) -> tuple[list[str], list[str], float] | None:
     adj: dict[str, list[tuple[str, Edge]]] = {}
     for e in graph.edges.values():
         if e.id in blocked or e.a in blocked or e.b in blocked:
@@ -109,23 +111,24 @@ def _shortest_to_exit(graph: Graph, start: str, blocked: set[str]) -> tuple[list
                 node, edge = prev[node]
                 path.append(node)
                 edges.append(edge)
-            return path[::-1], edges[::-1], d
+            return path[::-1], edges[::-1], sum(graph.edges[edge].length_m for edge in edges)
         for nxt, e in sorted(adj.get(node, []), key=lambda x: x[1].id):  # deterministic ties
-            nd = d + e.length_m
+            nd = d + e.length_m + (1000.0 if nxt in at_risk else 0.0)
             if nd < dist.get(nxt, float("inf")):
                 dist[nxt], prev[nxt] = nd, (node, e.id)
                 heapq.heappush(heap, (nd, nxt))
     return None
 
 
-def run(graph: Graph, unavailable: list[str]) -> Scenario:
+def run(graph: Graph, unavailable: list[str], *, at_risk: set[str] | None = None) -> Scenario:
     known = set(graph.nodes) | set(graph.edges)
     blocked = {u for u in unavailable if u in known}
+    risk = at_risk or set()
     rooms, load = [], {e: 0 for e in graph.edges}
     for node in sorted(graph.nodes.values(), key=lambda n: n.id):
         if node.kind != "room":
             continue
-        found = None if node.id in blocked else _shortest_to_exit(graph, node.id, blocked)
+        found = None if node.id in blocked else _shortest_to_exit(graph, node.id, blocked, risk)
         if found is None:
             rooms.append(RoomPath(node.id, node.people, None, [], [], None))
             continue

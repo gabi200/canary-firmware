@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 
-import { useMlSummary, useSubmitMlFeedback } from "../api/intelligenceHooks";
+import { useMlSummary, useSubmitMlFeedback, type MlAssessmentComparison } from "../api/intelligenceHooks";
 import { useAuth } from "../auth/AuthContext";
 import { config } from "../config";
 import { useT } from "../i18n";
@@ -19,23 +19,30 @@ export function MlFeedbackPanel() {
   const submit = useSubmitMlFeedback();
   const [selectedLabel, setSelectedLabel] = useState("cooking");
   const [note, setNote] = useState("");
-  const [incidentId, setIncidentId] = useState("");
+  const [selection, setSelection] = useState<{ buildingId: string; assessment: MlAssessmentComparison } | null>(null);
+  const [exportStatus, setExportStatus] = useState<"pending" | "success" | "error" | null>(null);
+  const selected = selection?.buildingId === buildingId ? selection.assessment : null;
 
   const data = q.data;
   const stats = data?.stats;
 
   async function downloadDataset() {
-    const res = await fetch(`${config.apiBase}/api/v1/buildings/${buildingId}/ml/export`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) return;
-    const blob = new Blob([await res.text()], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `canary-ml-dataset-${buildingId}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    setExportStatus("pending");
+    try {
+      const res = await fetch(`${config.apiBase}/api/v1/buildings/${buildingId}/ml/export`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `canary-ml-dataset-${buildingId}.json`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportStatus("success");
+    } catch {
+      setExportStatus("error");
+    }
   }
 
   return (
@@ -53,14 +60,18 @@ export function MlFeedbackPanel() {
             </div>
           </div>
           <div className="well">
-            <div className="muted small">{ro ? "Modele active (shadow)" : "Active Shadow Models"}</div>
+            <div className="muted small">{ro ? "Modele disponibile" : "Available Models"}</div>
             <div className="small mono" style={{ marginTop: 4 }}>
               RF: {data?.models.rf ?? "off"} · GBT: {data?.models.gbt ?? "off"}
             </div>
           </div>
         </div>
 
-        {(data?.recent_assessments.length ?? 0) > 0 ? (
+        {q.isError ? (
+          <div className="err" role="alert">{ro ? "Evaluările nu s-au putut încărca." : "Could not load assessments."}</div>
+        ) : q.isPending ? (
+          <div className="muted small" role="status">{ro ? "Se încarcă evaluările…" : "Loading assessments…"}</div>
+        ) : (data?.recent_assessments.length ?? 0) > 0 ? (
           <div className="stack-xs">
             {data!.recent_assessments.map((a) => (
               <div key={a.id} className="row small well" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -72,7 +83,13 @@ export function MlFeedbackPanel() {
                 <button
                   type="button"
                   className="btn small-btn"
-                  onClick={() => setIncidentId(a.incident_id)}
+                  disabled={submit.isPending}
+                  aria-pressed={selected?.id === a.id}
+                  onClick={() => {
+                    if (!buildingId) return;
+                    submit.reset();
+                    setSelection({ buildingId, assessment: a });
+                  }}
                 >
                   {ro ? "Etichetează" : "Label"}
                 </button>
@@ -89,6 +106,11 @@ export function MlFeedbackPanel() {
       </Card>
 
       <Card title={ro ? "Învățare activă (Feedback operator)" : "Active Learning (Operator Ground-Truth Label)"}>
+        <div className="muted small" style={{ marginBottom: 8 }}>
+          {selected
+            ? <>{ro ? "Incident selectat" : "Selected incident"}: <span className="mono">{selected.incident_id}</span> · #{selected.id}</>
+            : ro ? "Selectează o evaluare pentru a adăuga o etichetă." : "Select an assessment to add a label."}
+        </div>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <select
             className="input"
@@ -114,11 +136,12 @@ export function MlFeedbackPanel() {
           <button
             type="button"
             className="btn primary"
-            disabled={submit.isPending}
+            disabled={!selected || submit.isPending}
             onClick={() => {
+              if (!selected) return;
               submit.mutate(
                 {
-                  incident_id: incidentId || null,
+                  assessment_id: selected.id,
                   operator_label: selectedLabel,
                   operator_note: note,
                 },
@@ -128,10 +151,22 @@ export function MlFeedbackPanel() {
           >
             {ro ? "Salvează eticheta" : "Save Label"}
           </button>
-          <button type="button" className="btn" onClick={() => void downloadDataset()}>
+          <button type="button" className="btn" disabled={exportStatus === "pending"} onClick={() => void downloadDataset()}>
             {ro ? "Exportă dataset JSON" : "Export JSON Dataset"}
           </button>
         </div>
+        {selected && submit.isError && (
+          <div className="err" role="alert">{ro ? "Eticheta nu a putut fi salvată." : "Could not save the label."}</div>
+        )}
+        {selected && submit.isSuccess && (
+          <div className="muted small" role="status">{ro ? "Etichetă salvată." : "Label saved."}</div>
+        )}
+        {exportStatus === "error" && (
+          <div className="err" role="alert">{ro ? "Exportul nu a reușit." : "Dataset export failed."}</div>
+        )}
+        {exportStatus === "success" && (
+          <div className="muted small" role="status">{ro ? "Descărcarea a început." : "Dataset download started."}</div>
+        )}
       </Card>
     </div>
   );

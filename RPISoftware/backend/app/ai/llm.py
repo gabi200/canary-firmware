@@ -10,10 +10,15 @@ server the probe found offline. chat() answers None on any failure: callers fall
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from contextlib import closing
+import http.client
 import json
 import logging
 import re
+import socket
+import threading
+from urllib.parse import urlsplit
 import urllib.request
 
 from app.config import settings
@@ -26,7 +31,8 @@ CHAT_TIMEOUT_S = 60.0  # a 1.5B model on the HAT writes a brief in well under th
 
 _online: bool | None = None  # what the last probe found; None: not probed yet
 _slot = asyncio.Semaphore(1)  # the HAT writes one answer at a time; queued briefs must not each hold a thread
-_THINK = re.compile(r"<think>.*?</think>", re.S)  # a reasoning model's scratchpad, never shown
+_THINK = re.compile(r"<think>.*?(?:</think>|$)|</think>", re.I | re.S)
+_THINK_TAG = re.compile(r"</?think>", re.I)
 
 
 def accelerator_status() -> dict | None:
@@ -108,6 +114,24 @@ def _answer(raw: bytes) -> str:
     return _THINK.sub("", "".join(parts)).strip()
 
 
+def _start_chat_worker[T](worker: Callable[[], T]) -> asyncio.Future[T]:
+    slot = _slot
+    try:
+        job = asyncio.get_running_loop().run_in_executor(None, worker)
+    except BaseException:
+        slot.release()
+        raise
+
+    def finished(future: asyncio.Future[T]) -> None:
+        # A cancelled caller can leave the blocking HTTP request running.
+        slot.release()
+        if not future.cancelled():
+            future.exception()
+
+    job.add_done_callback(finished)
+    return job
+
+
 async def chat(system: str, user: str) -> str | None:
     """The model's answer to a system and a user message, or None: no CANARY_LLM_URL, the probe found
     it offline, or the call failed, took longer than CHAT_TIMEOUT_S or came back empty."""
@@ -118,18 +142,23 @@ async def chat(system: str, user: str) -> str | None:
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "stream": False,
     }).encode()
+
+    def worker() -> bytes:
+        url = settings.llm_url.rstrip("/") + "/api/chat"
+        return _request(url, body, CHAT_TIMEOUT_S)
+
     try:
         await asyncio.wait_for(_slot.acquire(), CHAT_TIMEOUT_S)
     except asyncio.TimeoutError:
         log.warning("LLM %s busy with other briefs: template instead", settings.llm_model)
         return None
     try:
-        return _answer(await _call("/api/chat", body, CHAT_TIMEOUT_S)) or None
+        job = _start_chat_worker(worker)
+        raw = await asyncio.wait_for(asyncio.shield(job), CHAT_TIMEOUT_S + 0.5)
+        return _answer(raw) or None
     except Exception as exc:  # noqa: BLE001 - the template takes over
         log.warning("LLM %s failed: %r", settings.llm_model, exc)
         return None
-    finally:
-        _slot.release()
 
 
 async def chat_stream(system: str, user: str) -> AsyncIterator[str]:
@@ -142,54 +171,95 @@ async def chat_stream(system: str, user: str) -> AsyncIterator[str]:
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "stream": True,
     }).encode()
-    try:
-        await asyncio.wait_for(_slot.acquire(), CHAT_TIMEOUT_S)
-    except asyncio.TimeoutError:
-        return
     queue: asyncio.Queue[str | None] = asyncio.Queue()
     loop = asyncio.get_running_loop()
+    deadline = loop.time() + CHAT_TIMEOUT_S
+    stopped = threading.Event()
+    connection_socket: socket.socket | None = None
+
+    def stop() -> None:
+        if stopped.is_set():
+            return
+        stopped.set()
+        if connection_socket is not None:
+            try:
+                # Shutdown wakes the worker's buffered read so it can close the response.
+                connection_socket.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        queue.put_nowait(None)
 
     def _worker() -> None:
-        url = settings.llm_url.rstrip("/") + "/api/chat"
-        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-        in_think = False
+        nonlocal connection_socket
         try:
-            with urllib.request.urlopen(req, timeout=CHAT_TIMEOUT_S) as resp:  # noqa: S310
-                for raw_line in resp:
-                    line = raw_line.decode("utf-8", "replace").strip()
-                    if not line:
-                        continue
-                    try:
-                        doc = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    msg = doc.get("message")
-                    token = msg.get("content") if isinstance(msg, dict) else doc.get("response")
-                    if not isinstance(token, str) or not token:
-                        continue
-                    if "<think>" in token:
-                        in_think = True
-                        token = token.split("<think>", 1)[0]
-                    if in_think:
-                        if "</think>" in token:
-                            in_think = False
-                            token = token.split("</think>", 1)[1]
-                        else:
-                            continue
-                    if token:
-                        loop.call_soon_threadsafe(queue.put_nowait, token)
+            url = urlsplit(settings.llm_url.rstrip("/") + "/api/chat")
+            connection_type = {"http": http.client.HTTPConnection, "https": http.client.HTTPSConnection}[url.scheme]
+            remaining = deadline - loop.time()
+            if stopped.is_set() or remaining <= 0:
+                return
+            with closing(connection_type(url.hostname, url.port, timeout=remaining)) as connection:
+                connection.connect()
+                connection_socket = connection.sock
+                if stopped.is_set():
+                    return
+                path = url.path + (f"?{url.query}" if url.query else "")
+                connection.request("POST", path, body=body, headers={"Content-Type": "application/json"})
+                with connection.getresponse() as response:
+                    if response.status == 200:
+                        read_chunks(response)
         except Exception as exc:  # noqa: BLE001
-            log.warning("LLM stream %s failed: %r", settings.llm_model, exc)
-        finally:
-            loop.call_soon_threadsafe(queue.put_nowait, None)
+            if not stopped.is_set():
+                log.warning("LLM stream %s failed: %r", settings.llm_model, exc)
 
-    task = asyncio.create_task(asyncio.to_thread(_worker))
+    def read_chunks(resp: http.client.HTTPResponse) -> None:
+        in_think = False
+        pending = ""
+        for raw_line in resp:
+            if stopped.is_set():
+                break
+            line = raw_line.decode("utf-8", "replace").strip()
+            if not line:
+                continue
+            try:
+                doc = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            msg = doc.get("message")
+            token = msg.get("content") if isinstance(msg, dict) else doc.get("response")
+            if not isinstance(token, str) or not token:
+                continue
+            pending += token
+            parts = []
+            while tag := _THINK_TAG.search(pending):
+                if not in_think:
+                    parts.append(pending[:tag.start()])
+                in_think = tag.group().lower() == "<think>"
+                pending = pending[tag.end():]
+            suffix = pending.rfind("<")
+            if suffix >= 0 and any(t.startswith(pending[suffix:].lower()) for t in ("<think>", "</think>")):
+                visible, pending = pending[:suffix], pending[suffix:]
+            else:
+                visible, pending = pending, ""
+            if not in_think:
+                parts.append(visible)
+            clean = "".join(parts)
+            if clean and not stopped.is_set():
+                loop.call_soon_threadsafe(queue.put_nowait, clean)
+
+    timer = loop.call_at(deadline, stop)
     try:
-        while True:
+        await asyncio.wait_for(_slot.acquire(), max(0, deadline - loop.time()))
+        job = _start_chat_worker(_worker)
+        job.add_done_callback(lambda _: queue.put_nowait(None))
+        while not stopped.is_set():
             chunk = await queue.get()
-            if chunk is None:
+            if chunk is None or stopped.is_set():
                 break
             yield chunk
+    except asyncio.TimeoutError:
+        return
+    except Exception as exc:  # noqa: BLE001 - the template takes over
+        log.warning("LLM stream %s failed: %r", settings.llm_model, exc)
     finally:
-        await task
-        _slot.release()
+        timer.cancel()
+        stop()

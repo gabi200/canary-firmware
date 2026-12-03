@@ -13,10 +13,22 @@ export function LiveEvacuationCard() {
   const q = useLiveEvacuation(true);
   const data = q.data;
 
-  if (!data) {
+  if (q.isError || !data || data.routing_status === "unavailable") {
     return (
       <Card title={ro ? "Rerutare evacuare live" : "Live Evacuation Rerouting"}>
-        <div className="muted small">{ro ? "Se calculează rutele..." : "Computing live routes..."}</div>
+        {q.isError ? (
+          <div className="err" role="alert">{ro ? "Nu s-au putut încărca rutele." : "Could not load evacuation routes."}</div>
+        ) : !data ? (
+          <div className="muted small" role="status">{ro ? "Se calculează rutele…" : "Computing live routes…"}</div>
+        ) : (
+          <div className="muted small" role="status">
+            {ro ? "Rute indisponibile. Lipsește o hartă de evacuare verificată sau o corespondență a zonelor."
+              : "Routing unavailable. A verified evacuation map or zone mapping is missing."}
+            {data.unmapped_hazard_zones.length > 0 && (
+              <div>{ro ? "Zone de risc nemapate" : "Unmapped hazard zones"}: {data.unmapped_hazard_zones.join(", ")}</div>
+            )}
+          </div>
+        )}
       </Card>
     );
   }
@@ -32,7 +44,7 @@ export function LiveEvacuationCard() {
             {ro ? "Risc propagare" : "At-risk"}: {data.at_risk_zones.join(", ")}
           </span>
         )}
-        {data.stranded_people > 0 && (
+        {data.stranded_people != null && data.stranded_people > 0 && (
           <span className="pill alarm">
             {ro
               ? `${data.stranded_people} persoane fără cale liberă!`
@@ -86,7 +98,7 @@ export function LiveEvacuationCard() {
 
       <div className="muted small" style={{ marginTop: 10 }}>
         {ro
-          ? "Estimare orientativă — nu înlocuiește marcajele certificate de evacuare."
+          ? "Simulare demo cu rute și număr de persoane ilustrative."
           : data.advisory_label}
       </div>
     </Card>

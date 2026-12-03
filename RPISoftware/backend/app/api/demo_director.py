@@ -7,6 +7,7 @@ updates so Manager, Dispatch, Sensors, and Floor Plan react instantaneously.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from secrets import randbits
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -15,9 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.enums import Role
 from app.ingestion.pipeline import ingest_telemetry
+from app.mode import building_for, get_mode
 from app.models import Device, Incident, IncidentEvent, OccupancyEstimate, SignatureAssessmentRow
 from app.realtime.ws import manager
-from app.schemas import LocationIn, TelemetryPayload
+from app.schemas import Location, TelemetryPayload
 from app.security import Principal, require_roles
 
 router = APIRouter(prefix="/api/v1/demo", tags=["demo"])
@@ -28,10 +30,10 @@ CLOSED_STATES = frozenset({"resolution", "false_alarm", "normal"})
 SCENARIOS = [
     {
         "id": "cooking_false_alarm",
-        "title_en": "Cooking Spike (False Alarm Held)",
-        "title_ro": "Abur / Gătit (Alarmă falsă reținută)",
-        "summary_en": "Brief kitchen spike that decays fast — shows signature classifier recognizing cooking & holding escalation.",
-        "summary_ro": "Vârf scurt în bucătărie care scade rapid — clasificatorul recunoaște gătitul și evită alarma falsă.",
+        "title_en": "Cooking Spike",
+        "title_ro": "Vârf la gătit",
+        "summary_en": "Simulates a brief gas reading spike in the kitchen with a scripted cooking label.",
+        "summary_ro": "Simulează un vârf scurt al senzorului de gaz din bucătărie, etichetat ca gătit în scenariu.",
         "severity": "warning",
     },
     {
@@ -88,12 +90,12 @@ async def _push(
     edge_state: str,
     ts: datetime,
     seq: int,
-) -> None:
+) -> str | None:
     payload = TelemetryPayload(
         schema="canary.telemetry.v1",
         device_id=device_id,
         sensor_type=sensor_type,
-        location=LocationIn(
+        location=Location(
             building_id=DEMO_BUILDING,
             floor_id="flr_03",
             unit_id=unit_id,
@@ -105,7 +107,8 @@ async def _push(
         epoch=1,
         seq=seq,
     )
-    await ingest_telemetry(session, payload, dedupe=False, received_ts=ts)
+    result = await ingest_telemetry(session, payload, dedupe=False, received_ts=ts, commit=False)
+    return result.incident_id
 
 
 @router.post("/scenarios/{scenario_id}")
@@ -114,12 +117,15 @@ async def run_demo_scenario(
     _: Principal = Depends(require_roles(Role.hoa_manager, Role.dispatcher_external)),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
+    if await get_mode(session) != "demo" or building_for("demo") != DEMO_BUILDING:
+        raise HTTPException(status.HTTP_409_CONFLICT, "scenario requires the seeded Demo building in Demo mode")
+
     valid_ids = {s["id"] for s in SCENARIOS}
     if scenario_id not in valid_ids:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown scenario: {scenario_id}")
 
     now = datetime.now(timezone.utc)
-    seq_base = int(now.timestamp()) % 100000
+    seq_base = randbits(57) << 6
 
     if scenario_id == "reset_demo":
         open_incs = (
@@ -150,34 +156,28 @@ async def run_demo_scenario(
         return {"ok": True, "scenario_id": scenario_id, "resolved": len(open_incs)}
 
     if scenario_id == "cooking_false_alarm":
-        # Brief spike in kitchen that decays -> benign cooking signature
-        await _push(
+        existing = await session.scalar(select(Incident.id).where(
+            Incident.building_id == DEMO_BUILDING, Incident.hazard_type == "combustible_gas",
+            Incident.state.notin_(CLOSED_STATES),
+        ).limit(1))
+        incident_id = await _push(
             session, device_id="dev_gas_kitchen", sensor_type="combustible_gas",
             zone_id="zone_kitchen", unit_id="unit_0312", value=1800, units="ppm",
-            edge_state="warning", ts=now - timedelta(seconds=50), seq=seq_base + 1,
+            edge_state="warn", ts=now - timedelta(seconds=50), seq=seq_base + 1,
         )
         await _push(
             session, device_id="dev_gas_kitchen", sensor_type="combustible_gas",
             zone_id="zone_kitchen", unit_id="unit_0312", value=600, units="ppm",
             edge_state="normal", ts=now, seq=seq_base + 2,
         )
-        # Attach a cooking SignatureAssessment to latest incident if created
-        inc = (
-            await session.scalars(
-                select(Incident).where(Incident.building_id == DEMO_BUILDING).order_by(Incident.opened_ts.desc()).limit(1)
-            )
-        ).first()
-        if inc:
+        if incident_id and incident_id != existing:
             session.add(SignatureAssessmentRow(
-                incident_id=inc.id,
+                incident_id=incident_id,
                 node_id="dev_gas_kitchen",
                 label="cooking",
                 confidence=0.84,
                 scores={"cooking": 0.84, "steam": 0.08, "normal": 0.08},
-                evidence=["fast_decay", "kitchen_presence"],
-                shadow_label="cooking",
-                shadow_confidence=0.81,
-                model_version="signature_model_v1",
+                evidence=["demo_scenario"],
                 ts=now,
             ))
         await session.commit()
@@ -203,7 +203,7 @@ async def run_demo_scenario(
         await _push(
             session, device_id="dev_co_boiler", sensor_type="co",
             zone_id="zone_boiler", unit_id="common", value=55, units="ppm",
-            edge_state="warning", ts=now - timedelta(seconds=15), seq=seq_base + 11,
+            edge_state="warn", ts=now - timedelta(seconds=15), seq=seq_base + 11,
         )
         # 3. Mark bedroom presence node offline right after presence (critical rescue signal!)
         bed_dev = await session.get(Device, "dev_presence_bedroom")
@@ -244,7 +244,7 @@ async def run_demo_scenario(
         await _push(
             session, device_id="dev_gas_boiler", sensor_type="combustible_gas",
             zone_id="zone_boiler", unit_id="common", value=2600, units="ppm",
-            edge_state="warning", ts=now, seq=seq_base + 21,
+            edge_state="warn", ts=now, seq=seq_base + 21,
         )
         await session.commit()
         await manager.broadcast(DEMO_BUILDING, {"type": "incident", "action": scenario_id})

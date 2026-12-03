@@ -10,8 +10,9 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-_HAZARD_WEIGHT = {
+HAZARD_WEIGHT = {
     "evacuation": 30.0,
+    "escalation": 27.0,
     "alarm": 24.0,
     "warning": 12.0,
     "verification": 10.0,
@@ -22,27 +23,29 @@ _HAZARD_WEIGHT = {
 
 @dataclass(frozen=True)
 class ZoneRescueInput:
-    zone_id: str
+    zone_id: str | None
     label: str
     unaccounted: int
     needs_help: int
     last_presence_ts: float | None
     node_offline_since_ts: float | None
-    hazard_level: str  # normal | detection | verification | warning | alarm | evacuation
+    hazard_level: str  # normal | detection | verification | warning | alarm | escalation | evacuation
     spread_eta_s: int | None
     now_ts: float
+    occupancy_estimate: int | None = None
 
 
 @dataclass(frozen=True)
 class RescuePriorityItem:
     rank: int
-    zone_id: str
+    zone_id: str | None
     label: str
     priority_score: int  # 0..100
     urgency: str  # critical | high | medium | low
     reasons: list[str]
     offline_after_presence: bool
     unaccounted: int
+    occupancy_estimate: int | None
     needs_help: int
     last_presence_age_s: float | None
     hazard_level: str
@@ -66,7 +69,7 @@ def rank_rescue_priorities(zones: list[ZoneRescueInput]) -> list[RescuePriorityI
             reasons.append(f"needs_help:{z.needs_help}")
 
         # 2. Sensor went offline after detecting presence during an active hazard
-        active_hazard = z.hazard_level in ("alarm", "evacuation", "warning")
+        active_hazard = z.hazard_level in ("alarm", "escalation", "evacuation", "warning")
         offline_after_presence = (
             z.node_offline_since_ts is not None
             and z.last_presence_ts is not None
@@ -83,7 +86,7 @@ def rank_rescue_priorities(zones: list[ZoneRescueInput]) -> list[RescuePriorityI
             reasons.append(f"unaccounted:{z.unaccounted}")
 
         # 4. Active hazard severity
-        hw = _HAZARD_WEIGHT.get(z.hazard_level, 0.0)
+        hw = HAZARD_WEIGHT.get(z.hazard_level, 0.0)
         if hw > 0:
             score += hw
             reasons.append(f"hazard:{z.hazard_level}")
@@ -124,13 +127,18 @@ def rank_rescue_priorities(zones: list[ZoneRescueInput]) -> list[RescuePriorityI
                 "reasons": reasons,
                 "offline_after_presence": offline_after_presence,
                 "unaccounted": z.unaccounted,
+                "occupancy_estimate": z.occupancy_estimate,
                 "needs_help": z.needs_help,
                 "last_presence_age_s": round(presence_age, 1) if presence_age is not None else None,
                 "hazard_level": z.hazard_level,
             },
         ))
 
-    scored.sort(key=lambda item: (-item[0], item[1]["zone_id"]))
+    scored.sort(key=lambda item: (
+        not (item[1]["zone_id"] is None and item[1]["needs_help"] > 0),
+        -item[0],
+        item[1]["zone_id"] or "",
+    ))
     return [RescuePriorityItem(rank=idx + 1, **payload) for idx, (_, payload) in enumerate(scored)]
 
 

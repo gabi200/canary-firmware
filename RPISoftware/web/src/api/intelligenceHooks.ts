@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "../auth/AuthContext";
 import { config } from "../config";
-import { getLang } from "../i18n";
+import { getLang, useT } from "../i18n";
 import { api } from "./client";
 
 /* ---------- Ask the Hub (Grounded Q&A) ---------- */
@@ -50,7 +50,6 @@ export interface BriefStreamDone {
 export async function streamIncidentBrief(
   incidentId: string,
   token: string | null,
-  onChunk: (chunk: string) => void,
   signal?: AbortSignal,
 ): Promise<BriefStreamDone> {
   const headers: Record<string, string> = {
@@ -85,9 +84,7 @@ export async function streamIncidentBrief(
       if (!raw) continue;
       try {
         const evt = JSON.parse(raw);
-        if (evt.type === "chunk" && typeof evt.text === "string") {
-          onChunk(evt.text);
-        } else if (evt.type === "done") {
+        if (evt.type === "done") {
           donePayload = evt as BriefStreamDone;
         }
       } catch {
@@ -106,6 +103,7 @@ export interface MlFeedbackRecord {
   id: string;
   building_id: string;
   incident_id: string | null;
+  assessment_id: number | null;
   zone_id: string | null;
   rules_label: string | null;
   rf_label: string | null;
@@ -160,8 +158,7 @@ export function useSubmitMlFeedback() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: {
-      incident_id?: string | null;
-      zone_id?: string | null;
+      assessment_id: number;
       operator_label: string;
       operator_note?: string;
     }) => api.post<MlFeedbackRecord>(`/api/v1/buildings/${buildingId}/ml/feedback`, token, body),
@@ -209,7 +206,7 @@ export interface ComfortDigestResponse {
 
 export function useComfortDigest() {
   const { token, buildingId } = useAuth();
-  const lang = getLang();
+  const { lang } = useT();
   return useQuery({
     queryKey: ["comfort", buildingId, lang],
     queryFn: () => api.get<ComfortDigestResponse>(`/api/v1/buildings/${buildingId}/comfort`, token),
@@ -284,12 +281,14 @@ export interface LiveEvacuationBottleneck {
 export interface LiveEvacuationResponse {
   building_id: string;
   incident_id: string | null;
-  graph_id: string;
-  graph_label: string;
+  routing_status: "available" | "unavailable";
+  graph_id: string | null;
+  graph_label: string | null;
   advisory_label: string;
   blocked_zones: string[];
   at_risk_zones: string[];
-  stranded_people: number;
+  unmapped_hazard_zones: string[];
+  stranded_people: number | null;
   routes: LiveEvacuationRoute[];
   bottlenecks: LiveEvacuationBottleneck[];
 }
@@ -306,13 +305,14 @@ export function useLiveEvacuation(enabled = true) {
 
 export interface RescuePriorityItem {
   rank: number;
-  zone_id: string;
+  zone_id: string | null;
   label: string;
   priority_score: number;
   urgency: "critical" | "high" | "medium" | "low";
   reasons: string[];
   offline_after_presence: boolean;
   unaccounted: number;
+  occupancy_estimate: number | null;
   needs_help: number;
   last_presence_age_s: number | null;
   hazard_level: string;

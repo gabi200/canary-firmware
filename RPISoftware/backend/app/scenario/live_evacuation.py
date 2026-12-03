@@ -22,19 +22,19 @@ _DEMO_ZONE_TO_GRAPH: dict[str, str] = {
 
 @dataclass(frozen=True)
 class LiveEvacuationResult:
-    graph_id: str
-    graph_label: str
+    routing_status: str
+    graph_id: str | None
+    graph_label: str | None
     advisory_label: str
     blocked_zones: list[str]
     at_risk_zones: list[str]
-    stranded_people: int
+    unmapped_hazard_zones: list[str]
+    stranded_people: int | None
     routes: list[dict]
     bottlenecks: list[dict]
 
 
 def map_zone_to_graph(zone_id: str, graph: evacuation.Graph) -> str | None:
-    if zone_id in graph.nodes:
-        return zone_id
     mapped = _DEMO_ZONE_TO_GRAPH.get(zone_id)
     if mapped and mapped in graph.nodes:
         return mapped
@@ -46,21 +46,32 @@ def compute_live_evacuation(
     compromised_zone_ids: list[str],
     imminent_zone_ids: list[str] | None = None,
     graph: evacuation.Graph | None = None,
+    building_id: str = "bld_007",
+    building_zone_ids: set[str] | None = None,
+    hazard_zone_ids: list[str] | None = None,
 ) -> LiveEvacuationResult:
-    g = graph or evacuation.demo_graph()
-    blocked_nodes: list[str] = []
-    for zid in compromised_zone_ids:
-        nid = map_zone_to_graph(zid, g)
-        if nid and nid not in blocked_nodes:
-            blocked_nodes.append(nid)
+    g = (graph or evacuation.demo_graph()) if building_id == "bld_007" else None
+    hazard_zones = set(compromised_zone_ids) | set(imminent_zone_ids or []) | set(hazard_zone_ids or [])
+    mapping = {
+        zid: map_zone_to_graph(zid, g) if g and (building_zone_ids is None or zid in building_zone_ids) else None
+        for zid in hazard_zones
+    }
+    unmapped = sorted(zid for zid, node_id in mapping.items() if node_id is None)
+    if g is None or unmapped or (
+        building_zone_ids is not None and not _DEMO_ZONE_TO_GRAPH.keys() <= building_zone_ids
+    ):
+        return LiveEvacuationResult(
+            routing_status="unavailable", graph_id=None, graph_label=None,
+            advisory_label="Routing unavailable: verified graph or hazard zone mapping missing",
+            blocked_zones=[], at_risk_zones=[], unmapped_hazard_zones=unmapped,
+            stranded_people=None, routes=[], bottlenecks=[],
+        )
 
-    at_risk_nodes: list[str] = []
-    for zid in imminent_zone_ids or []:
-        nid = map_zone_to_graph(zid, g)
-        if nid and nid not in blocked_nodes and nid not in at_risk_nodes:
-            at_risk_nodes.append(nid)
-
-    scenario = evacuation.run(g, blocked_nodes)
+    blocked_nodes = {node for zid in compromised_zone_ids if (node := mapping[zid]) is not None}
+    at_risk_nodes = {
+        node for zid in imminent_zone_ids or [] if (node := mapping[zid]) is not None
+    } - blocked_nodes
+    scenario = evacuation.run(g, sorted(blocked_nodes), at_risk=at_risk_nodes)
     routes = []
     for r in scenario.rooms:
         routes.append({
@@ -94,11 +105,13 @@ def compute_live_evacuation(
         })
 
     return LiveEvacuationResult(
+        routing_status="available",
         graph_id=g.id,
         graph_label=g.label,
-        advisory_label="advisory dynamic rerouting — not a certified life-safety guarantee",
-        blocked_zones=blocked_nodes,
-        at_risk_zones=at_risk_nodes,
+        advisory_label="Demo simulation with illustrative routes and headcounts",
+        blocked_zones=sorted(blocked_nodes),
+        at_risk_zones=sorted(at_risk_nodes),
+        unmapped_hazard_zones=[],
         stranded_people=scenario.stranded_people,
         routes=routes,
         bottlenecks=bottlenecks,

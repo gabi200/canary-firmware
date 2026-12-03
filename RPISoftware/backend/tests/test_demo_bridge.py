@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app import commands, demo_bridge
+from app.config import settings
 from app.db import SessionLocal
 from app.enums import ALARMED_STATES, IncidentState
 from app.ingestion import broker
@@ -48,7 +49,8 @@ def no_rate_limit(monkeypatch):
 
 
 @pytest.fixture
-async def demo_mode(client) -> None:
+async def demo_mode(client, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "demo_actuate_real_devices", True)
     async with SessionLocal() as s:
         await set_mode(s, "demo", "usr_mihai")
 
@@ -154,7 +156,8 @@ async def test_new_incident_after_resolve_mirrors_again(client, demo_mode, mqtt,
 
 @pytest.mark.parametrize("from_state", list(IncidentState))
 @pytest.mark.parametrize("to_state", list(IncidentState))
-def test_should_mirror_only_on_first_entry_into_alarmed(from_state, to_state):
+def test_should_mirror_only_on_first_entry_into_alarmed(from_state, to_state, monkeypatch):
+    monkeypatch.setattr(settings, "demo_actuate_real_devices", True)
     demo = Incident(building_id="bld_007")
     expected = to_state in ALARMED_STATES and from_state not in ALARMED_STATES
     assert demo_bridge.should_mirror(demo, from_state, to_state) is expected
@@ -183,8 +186,9 @@ async def test_real_incident_unaffected_by_demo_mode(client, mqtt):
     assert residents and residents <= notified
 
 
-async def test_real_mode_demo_incident_opens_and_publishes_nothing(client, mqtt):
+async def test_real_mode_demo_incident_opens_and_publishes_nothing(client, mqtt, monkeypatch):
     """A stray bld_007 incident in Real mode must not close the real valve."""
+    monkeypatch.setattr(settings, "demo_actuate_real_devices", True)
     await _real_nodes()
     async with SessionLocal() as s:
         assert await get_mode(s) == "real"

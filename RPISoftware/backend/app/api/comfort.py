@@ -11,11 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.analytics.comfort import compute_zone_comfort
 from app.analytics.mq5_compensation import Mq5Sample, compensate, fit_mq5_baseline
+from app.api.routes import _resident_zone_ids, building_reader
 from app.db import get_session
 from app.enums import Role
 from app.i18n import current_language
-from app.models import Building, NodeStatus, SensorReading, Zone
-from app.security import Principal, require_roles
+from app.models import Building, Node, NodeStatus, SensorReading, Zone
+from app.security import Principal
 
 router = APIRouter(prefix="/api/v1", tags=["comfort"])
 
@@ -25,7 +26,7 @@ RECENT_WINDOW = timedelta(hours=2)
 @router.get("/buildings/{building_id}/comfort")
 async def building_comfort_digest(
     building_id: str,
-    _: Principal = Depends(require_roles(Role.hoa_manager, Role.dispatcher_external, Role.technician, Role.resident)),
+    principal: Principal = Depends(building_reader),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     if await session.get(Building, building_id) is None:
@@ -33,14 +34,19 @@ async def building_comfort_digest(
 
     lang = current_language()
     now = datetime.now(timezone.utc)
-    zones = (await session.scalars(select(Zone).where(Zone.building_id == building_id).order_by(Zone.id))).all()
+    zone_query = select(Zone).where(Zone.building_id == building_id).order_by(Zone.id)
+    if principal.role == Role.resident:
+        zone_query = zone_query.where(Zone.id.in_(await _resident_zone_ids(session, principal, building_id)))
+    zones = (await session.scalars(zone_query)).all()
+    zone_ids = [zone.id for zone in zones]
 
     # Pull recent NodeStatus payloads (ESP32 air nodes have climate + pm + co + gas)
     statuses = (
-        await session.scalars(
-            select(NodeStatus)
-            .where(NodeStatus.building_id == building_id, NodeStatus.ts >= now - RECENT_WINDOW)
-            .order_by(NodeStatus.ts.asc())
+        await session.execute(
+            select(NodeStatus, Node.zone_id)
+            .join(Node, Node.id == NodeStatus.node_id)
+            .where(Node.building_id == building_id, Node.zone_id.in_(zone_ids), NodeStatus.ts >= now - RECENT_WINDOW)
+            .order_by(NodeStatus.ts.desc(), NodeStatus.id.desc())
             .limit(400)
         )
     ).all()
@@ -49,7 +55,7 @@ async def building_comfort_digest(
     mq5_history_by_device: dict[str, list[Mq5Sample]] = {}
     latest_mq5_by_device: dict[str, tuple[str, float, float, float]] = {}
 
-    for st in statuses:
+    for st, zone_id in reversed(statuses):
         payload = st.payload if isinstance(st.payload, dict) else {}
         climate = payload.get("climate") if isinstance(payload.get("climate"), dict) else {}
         particulate = payload.get("particulate") if isinstance(payload.get("particulate"), dict) else {}
@@ -62,8 +68,8 @@ async def building_comfort_digest(
         co_ppm = co.get("ppm")
         gas_adc = gas.get("adc")
 
-        if st.zone_id:
-            latest_by_zone[st.zone_id] = {
+        if any(isinstance(v, (int, float)) for v in (temp, rh, pm25, co_ppm)):
+            latest_by_zone[zone_id] = {
                 "temp": float(temp) if isinstance(temp, (int, float)) else None,
                 "rh": float(rh) if isinstance(rh, (int, float)) else None,
                 "pm2_5": float(pm25) if isinstance(pm25, (int, float)) else None,
@@ -72,17 +78,20 @@ async def building_comfort_digest(
             }
         if isinstance(temp, (int, float)) and isinstance(rh, (int, float)) and isinstance(gas_adc, (int, float)):
             if gas.get("state") not in ("alarm", "evacuation"):
-                mq5_history_by_device.setdefault(st.device_id, []).append(
+                mq5_history_by_device.setdefault(st.node_id, []).append(
                     Mq5Sample(float(temp), float(rh), float(gas_adc))
                 )
-            latest_mq5_by_device[st.device_id] = (st.zone_id or "", float(temp), float(rh), float(gas_adc))
+            latest_mq5_by_device[st.node_id] = (zone_id, float(temp), float(rh), float(gas_adc))
 
     # Fallback to SensorReading for zones without NodeStatus
     readings = (
         await session.scalars(
             select(SensorReading)
-            .where(SensorReading.building_id == building_id, SensorReading.ts >= now - RECENT_WINDOW)
-            .order_by(SensorReading.ts.asc())
+            .where(
+                SensorReading.building_id == building_id, SensorReading.zone_id.in_(zone_ids),
+                SensorReading.sensor_type.in_(("co", "particulate")), SensorReading.ts >= now - RECENT_WINDOW,
+            )
+            .order_by(SensorReading.ts.desc(), SensorReading.id.desc())
             .limit(600)
         )
     ).all()

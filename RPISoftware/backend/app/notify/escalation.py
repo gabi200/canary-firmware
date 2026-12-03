@@ -143,7 +143,7 @@ def _unseal(row: EscalationOutbox) -> bytes:
 async def queue(session: AsyncSession, incident: Incident, state: IncidentState) -> None:
     """Build the event and add it to the outbox in the caller's transaction; it is sent once that
     transaction commits (never on rollback). No-op without CANARY_ESCALATION_URL. Never raises."""
-    if not settings.escalation_url:
+    if not settings.escalation_url or incident.building_id == settings.demo_building_id:
         return
     try:
         payload = await build_payload(session, incident, state)
@@ -281,6 +281,11 @@ async def _deliver(event_id: str) -> bool:
             row = await session.get(EscalationOutbox, event_id)
             if row is None or row.status != "pending":
                 return row is not None and row.status == "delivered"
+            incident = await session.get(Incident, row.incident_id)
+            if incident is None or incident.building_id == settings.demo_building_id:
+                row.status, row.body = "expired", ""
+                await session.commit()
+                return False
             wait_s = (row.next_attempt_ts - _now()).total_seconds()
             body = _unseal(row)
         if wait_s > 0:

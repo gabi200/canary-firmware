@@ -2,7 +2,7 @@
  * Demo Director Drawer (Demo mode only): 1-click multi-stage competition scenarios
  * right from the Topbar, without needing terminal simulator commands.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useDemoScenarios, useRunDemoScenario } from "../api/intelligenceHooks";
 import { useAuth } from "../auth/AuthContext";
@@ -13,6 +13,7 @@ export function DemoDirectorDrawer() {
   const { lang } = useT();
   const ro = lang === "ro";
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   const allowed =
     hubMode?.mode === "demo" &&
@@ -21,11 +22,24 @@ export function DemoDirectorDrawer() {
   const scenarios = useDemoScenarios(allowed && open);
   const run = useRunDemoScenario();
 
+  useEffect(() => {
+    if (!allowed || !open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [allowed, open]);
+
   if (!allowed) return null;
 
   return (
     <div style={{ position: "relative" }}>
       <button
+        ref={trigger}
         type="button"
         className={`btn small-btn ${open ? "primary" : ""}`}
         onClick={() => setOpen((o) => !o)}
@@ -44,26 +58,39 @@ export function DemoDirectorDrawer() {
             </button>
           </div>
           <div className="stack-sm">
+            {scenarios.isPending && (
+              <div className="muted small" role="status">{ro ? "Se încarcă scenariile…" : "Loading scenarios…"}</div>
+            )}
+            {scenarios.isError && (
+              <div className="err" role="alert">{ro ? "Scenariile nu s-au putut încărca." : "Could not load scenarios."}</div>
+            )}
             {(scenarios.data?.scenarios ?? []).map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className="director-item"
-                disabled={run.isPending}
-                onClick={() => run.mutate(s.id)}
-              >
-                <div className="row" style={{ gap: 8, alignItems: "center" }}>
-                  <strong className="grow" style={{ textAlign: "left" }}>
-                    {ro ? s.title_ro : s.title_en}
-                  </strong>
-                  <span className={`pill ${s.severity === "normal" ? "ok-badge" : s.severity}`}>
-                    {s.severity}
-                  </span>
-                </div>
-                <div className="muted small" style={{ textAlign: "left", marginTop: 3 }}>
-                  {ro ? s.summary_ro : s.summary_en}
-                </div>
-              </button>
+              <div key={s.id}>
+                <button
+                  type="button"
+                  className="director-item"
+                  disabled={run.isPending}
+                  onClick={() => run.mutate(s.id)}
+                >
+                  <div className="row" style={{ gap: 8, alignItems: "center" }}>
+                    <strong className="grow" style={{ textAlign: "left" }}>
+                      {ro ? s.title_ro : s.title_en}
+                    </strong>
+                    <span className={`pill ${s.severity === "normal" ? "ok-badge" : s.severity}`}>
+                      {s.severity}
+                    </span>
+                  </div>
+                  <div className="muted small" style={{ textAlign: "left", marginTop: 3 }}>
+                    {ro ? s.summary_ro : s.summary_en}
+                  </div>
+                </button>
+                {run.variables === s.id && run.isPending && (
+                  <div className="muted small" role="status">{ro ? "Scenariul rulează…" : "Running scenario…"}</div>
+                )}
+                {run.variables === s.id && run.isError && (
+                  <div className="err" role="alert">{ro ? "Scenariul nu a putut rula." : "Could not run scenario."}</div>
+                )}
+              </div>
             ))}
           </div>
           {run.isSuccess && (

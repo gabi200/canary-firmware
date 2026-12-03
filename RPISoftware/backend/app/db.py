@@ -11,7 +11,7 @@ import json
 import math
 from collections.abc import AsyncIterator
 
-from sqlalchemy import event, text
+from sqlalchemy import event, inspect, text
 from sqlalchemy.ext.asyncio import (
     AsyncAttrs,
     AsyncSession,
@@ -98,6 +98,12 @@ async def init_db() -> None:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if settings.is_postgres:
+            await conn.execute(text("ALTER TABLE signature_feedback ADD COLUMN IF NOT EXISTS assessment_id INTEGER"))
+        else:
+            columns = await conn.run_sync(lambda sync: inspect(sync).get_columns("signature_feedback"))
+            if not any(column["name"] == "assessment_id" for column in columns):
+                await conn.execute(text("ALTER TABLE signature_feedback ADD COLUMN assessment_id INTEGER"))
         for statement in _LATE_INDEXES:
             await conn.execute(text(statement))
 

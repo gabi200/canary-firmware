@@ -21,69 +21,85 @@ export function SpreadOverlayCard() {
   const q = useBuildingSpread(true);
   const data = q.data;
 
-  if (!data || !data.localization) {
+  const title = ro ? "Localizare Bayesiană & Prognoză Propagare" : "Bayesian Source Halo & Spread Forecast";
+  if (q.isError || q.isPending) {
+    return (
+      <Card title={title}>
+        {q.isError ? (
+          <div className="err" role="alert">{ro ? "Nu s-a putut încărca prognoza." : "Could not load the spread forecast."}</div>
+        ) : (
+          <div className="muted small" role="status">{ro ? "Se încarcă prognoza…" : "Loading spread forecast…"}</div>
+        )}
+      </Card>
+    );
+  }
+  if (!data?.incident_id) {
     return null;
   }
 
-  const loc = data.localization;
+  const loc = data.localization?.source_zone_id ? data.localization : null;
   // Scale halo SVG radius visually from uncertainty_radius_m (1.8m..7.5m -> 18px..52px)
-  const haloR = Math.max(16, Math.min(52, loc.uncertainty_radius_m * 7));
+  const haloR = Math.max(16, Math.min(52, (loc?.uncertainty_radius_m ?? 0) * 7));
 
   return (
-    <Card title={ro ? "Localizare Bayesiană & Prognoză Propagare" : "Bayesian Source Halo & Spread Forecast"}>
-      <div className="row" style={{ gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-        <svg
-          width="116"
-          height="116"
-          viewBox="0 0 116 116"
-          role="img"
-          aria-label={`Uncertainty halo ${loc.uncertainty_radius_m}m`}
-          style={{ flexShrink: 0 }}
-        >
-          <circle cx="58" cy="58" r="52" fill="none" stroke="var(--border)" strokeDasharray="3 3" />
-          <circle
-            cx="58"
-            cy="58"
-            r={haloR}
-            fill="var(--red)"
-            fillOpacity="0.16"
-            stroke="var(--red)"
-            strokeWidth="1.5"
-            strokeDasharray="4 3"
-          />
-          <circle cx="58" cy="58" r="6" fill="var(--red)" />
-          <text x="58" y="108" textAnchor="middle" fontSize="11" fill="var(--muted)">
-            ±{loc.uncertainty_radius_m} m
-          </text>
-        </svg>
+    <Card title={title}>
+      {loc ? (
+        <div className="row" style={{ gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+          <svg
+            width="116"
+            height="116"
+            viewBox="0 0 116 116"
+            role="img"
+            aria-label={`Uncertainty halo ${loc.uncertainty_radius_m}m`}
+            style={{ flexShrink: 0 }}
+          >
+            <circle cx="58" cy="58" r="52" fill="none" stroke="var(--border)" strokeDasharray="3 3" />
+            <circle
+              cx="58"
+              cy="58"
+              r={haloR}
+              fill="var(--red)"
+              fillOpacity="0.16"
+              stroke="var(--red)"
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+            />
+            <circle cx="58" cy="58" r="6" fill="var(--red)" />
+            <text x="58" y="108" textAnchor="middle" fontSize="11" fill="var(--muted)">
+              ±{loc.uncertainty_radius_m} m
+            </text>
+          </svg>
 
-        <div className="grow" style={{ minWidth: 200 }}>
-          <div style={{ fontWeight: 700, fontSize: 16 }}>
-            {loc.source_label} · {Math.round(loc.confidence * 100)}%
-          </div>
-          <div className="muted small" style={{ marginBottom: 8 }}>
-            {ro
-              ? `${loc.n_contributors} senzor(i) coroborați · Viteză propagare ~${(data.speed_mps * 60).toFixed(1)} m/min`
-              : `${loc.n_contributors} corroborating sensor(s) · Spread ~${(data.speed_mps * 60).toFixed(1)} m/min`}
-          </div>
+          <div className="grow" style={{ minWidth: 200 }}>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>
+              {loc.source_label} · {Math.round(loc.confidence * 100)}%
+            </div>
+            <div className="muted small" style={{ marginBottom: 8 }}>
+              {ro
+                ? `${loc.n_contributors} senzor(i) coroborați · Viteză propagare ~${(data.speed_mps * 60).toFixed(1)} m/min`
+                : `${loc.n_contributors} corroborating sensor(s) · Spread ~${(data.speed_mps * 60).toFixed(1)} m/min`}
+            </div>
 
-          <div className="stack-xs">
-            {loc.posteriors.slice(0, 4).map((p) => (
-              <div key={p.zone_id} className="row small" style={{ gap: 8, alignItems: "center" }}>
-                <span style={{ width: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {p.label}
-                </span>
-                <div className="mini-bar grow">
-                  <div style={{ width: `${Math.round(p.probability * 100)}%` }} />
+            <div className="stack-xs">
+              {loc.posteriors.slice(0, 4).map((p) => (
+                <div key={p.zone_id} className="row small" style={{ gap: 8, alignItems: "center" }}>
+                  <span style={{ width: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {p.label}
+                  </span>
+                  <div className="mini-bar grow">
+                    <div style={{ width: `${Math.round(p.probability * 100)}%` }} />
+                  </div>
+                  <span className="mono" style={{ width: 38, textAlign: "right" }}>
+                    {Math.round(p.probability * 100)}%
+                  </span>
                 </div>
-                <span className="mono" style={{ width: 38, textAlign: "right" }}>
-                  {Math.round(p.probability * 100)}%
-                </span>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="muted small">{ro ? "Sursa nu poate fi estimată." : "Source estimate unavailable."}</div>
+      )}
 
       {data.forecast.length > 0 && (
         <div style={{ marginTop: 12 }}>

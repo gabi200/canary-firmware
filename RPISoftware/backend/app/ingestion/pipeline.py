@@ -41,11 +41,13 @@ async def ingest_telemetry(
     dedupe: bool = True,
     touch_device: bool = True,
     received_ts: datetime | None = None,
+    commit: bool = True,
 ) -> IngestResult:
     """`dedupe` / `touch_device` are off on the hardware path, which already rejected the
     duplicate status document and sets its devices' liveness itself; the unique
     (device_id, epoch, seq) constraint still refuses a duplicate reading. `received_ts` is
-    when the hub received the message (default: now)."""
+    when the hub received the message (default: now). With `commit=False` the caller
+    owns the transaction."""
     if dedupe and await _is_duplicate(session, payload.device_id, payload.epoch, payload.seq):
         return IngestResult(status="duplicate")
 
@@ -87,7 +89,8 @@ async def ingest_telemetry(
             confidence=payload.edge_inference_score or 0.6,
             ts=device_ts_or(now, payload.device_ts),
         )
-        await session.commit()
+        if commit:
+            await session.commit()
         return IngestResult(status="occupancy")
 
     incident = await IncidentService(session).handle_hazard_reading(
@@ -100,7 +103,8 @@ async def ingest_telemetry(
         device_ts=payload.device_ts,
         thresholds=_device_thresholds(payload),
     )
-    await session.commit()
+    if commit:
+        await session.commit()
 
     if incident is None:
         return IngestResult(status="accepted")

@@ -992,8 +992,13 @@ async def check_in(
 
     unit_id = req.unit_id
     if unit_id is None:
-        ru = await session.scalar(select(ResidentUnit).where(ResidentUnit.user_id == principal.user_id))
-        unit_id = ru.unit_id if ru else None
+        units = (await session.scalars(
+            select(ResidentUnit.unit_id)
+            .where(ResidentUnit.user_id == principal.user_id, ResidentUnit.building_id == incident.building_id)
+            .distinct()
+            .limit(2)
+        )).all()
+        unit_id = units[0] if len(units) == 1 else None
 
     checkin = CheckIn(
         incident_id=incident_id,

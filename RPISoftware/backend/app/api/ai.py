@@ -8,6 +8,7 @@ a template wherever there is no LLM. Same roles and 404s as the incident account
 from __future__ import annotations
 
 import json
+from contextlib import aclosing
 from datetime import datetime, timezone, tzinfo
 from zoneinfo import ZoneInfo
 
@@ -126,9 +127,10 @@ async def incident_brief_stream(
     async def _gen():
         chunks: list[str] = []
         system_msg, user_msg = brief_mod.prompt(facts, lang if lang in brief_mod._LANGUAGE else "en")
-        async for tok in llm.chat_stream(system_msg, user_msg):
-            chunks.append(tok)
-            yield f"data: {json.dumps({'type': 'chunk', 'text': tok}, ensure_ascii=False)}\n\n"
+        yield 'data: {"type":"drafting"}\n\n'
+        async with aclosing(llm.chat_stream(system_msg, user_msg)) as stream:
+            async for tok in stream:
+                chunks.append(tok)
 
         generated = "".join(chunks).strip()
         fallback_reason: str | None = None
@@ -152,11 +154,6 @@ async def incident_brief_stream(
             fallback_reason = "verification_failed:" + ",".join(check.reasons[:3])
 
         tpl = brief_mod.template(facts, lang if lang in brief_mod._LANGUAGE else "en")
-        if not chunks:
-            # Emit sentence-by-sentence chunks so the UI streams smoothly even in template mode
-            for part in tpl.split(". "):
-                piece = part if part.endswith(".") else part + ". "
-                yield f"data: {json.dumps({'type': 'chunk', 'text': piece}, ensure_ascii=False)}\n\n"
         payload = {
             "type": "done",
             "incident_id": incident_id,

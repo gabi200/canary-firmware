@@ -8,6 +8,8 @@ with the local LLM when online and verified by `verify_brief`; never hallucinate
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -15,11 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import llm
 from app.ai.verifier import verify_brief
-from app.models import Device, Incident, NodeStatus, SensorReading, Zone
+from app.models import Device, Incident, SensorReading, Zone
 from app.occupancy.service import OccupancyService
 
 CLOSED_STATES = frozenset({"resolution", "false_alarm", "normal"})
 STALE_AFTER = timedelta(minutes=3)
+STATE_PRIORITY = ("detection", "verification", "alarm", "escalation", "evacuation")
 
 _SUGGESTIONS = {
     "en": [
@@ -38,14 +41,14 @@ _SUGGESTIONS = {
 
 
 def detect_intent(question: str) -> str:
-    q = question.lower()
-    if any(k in q for k in ("offline", "stale", "disconnect", "deconect", "lips", "sanat", "health", "battery", "signal")):
+    q = "".join(c for c in unicodedata.normalize("NFKD", question.casefold()) if not unicodedata.combining(c))
+    if re.search(r"\b(?:offline|stale|disconnect\w*|deconect\w*|lips\w*|sanat\w*|health|battery|signal)\b", q):
         return "sensors_health"
-    if any(k in q for k in ("people", "unaccounted", "who", "occupan", "safe", "help", "persoane", "neconfirm", "evacuat", "ocupar", "ajutor")):
+    if re.search(r"\b(?:people|unaccounted|who|occupan\w*|safe|help|persoane|neconfirm\w*|evacuat\w*|ocupar\w*|ajutor)\b", q):
         return "occupancy"
-    if any(k in q for k in ("source", "where", "why", "triangul", "origin", "surs", "unde", "de ce", "incident", "alarm", "fire", "incendiu")):
+    if re.search(r"\b(?:source|where|why|triangul\w*|origin|surs\w*|unde|de ce|incident\w*|alarm\w*|fire|incendiu\w*)\b", q):
         return "incident_source"
-    if any(k in q for k in ("co", "gas", "smoke", "pm", "water", "leak", "gaz", "fum", "apa", "scurg", "reading", "valor", "nivel", "peak")):
+    if re.search(r"\b(?:co|gas|smoke|pm|water|leaks?|gaz|fum|apa|scurg\w*|readings?|valor\w*|nivel\w*|peaks?)\b", q):
         return "readings"
     return "summary"
 
@@ -74,6 +77,8 @@ async def answer_question(
             .order_by(Incident.opened_ts.desc())
         )
     ).all()
+    priority = {state: idx for idx, state in enumerate(STATE_PRIORITY)}
+    open_incidents = sorted(open_incidents, key=lambda inc: priority.get(inc.state, -1), reverse=True)
     active_incident = (
         next((i for i in open_incidents if i.id == incident_id), None)
         if incident_id
@@ -81,7 +86,23 @@ async def answer_question(
     )
 
     citations: list[dict] = []
-    facts: dict = {"building_id": building_id, "intent": intent}
+    building_state = open_incidents[0].state if open_incidents else "normal"
+    facts: dict = {"building_id": building_id, "intent": intent, "building_state": building_state}
+    if incident_id and active_incident is None:
+        selected = await session.get(Incident, incident_id)
+        if selected and selected.building_id == building_id:
+            answer = "Incidentul selectat este închis." if lang == "ro" else "The selected incident is closed."
+        else:
+            answer = "Incidentul selectat nu a fost găsit." if lang == "ro" else "The selected incident was not found."
+        answer += (
+            f" Incidente active în clădire: {len(open_incidents)}."
+            if lang == "ro"
+            else f" The building has {len(open_incidents)} active incident(s)."
+        )
+        return {
+            "answer": answer, "intent": intent, "source": "deterministic", "verified": True,
+            "citations": citations, "suggested_questions": _SUGGESTIONS[lang],
+        }
 
     if intent == "sensors_health":
         offline: list[Device] = []
@@ -152,9 +173,9 @@ async def answer_question(
     elif intent == "incident_source":
         if active_incident is None:
             answer = (
-                "Nu există niciun incident activ în acest moment — toate zonele sunt în stare normală."
+                "Nu există niciun incident activ înregistrat în clădire."
                 if lang == "ro"
-                else "There are no active incidents right now — all zones are in normal state."
+                else "There are no active incidents recorded in this building."
             )
         else:
             src_id = active_incident.est_source_zone_id or active_incident.primary_zone_id
@@ -248,9 +269,9 @@ async def answer_question(
             )
         else:
             answer = (
-                f"Clădirea este în stare normală: 0 incidente active și {online}/{len(devices)} senzori online."
+                f"Clădirea are 0 incidente active înregistrate și {online}/{len(devices)} senzori online."
                 if lang == "ro"
-                else f"Building status is normal: 0 active incidents and {online}/{len(devices)} sensors online."
+                else f"The building has 0 active incidents recorded and {online}/{len(devices)} sensors online."
             )
 
     # Optional local LLM polish if online and passes fact-verification

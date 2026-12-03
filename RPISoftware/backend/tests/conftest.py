@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import os
 import pathlib
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 os.environ.setdefault("CANARY_DATABASE_URL", "sqlite+aiosqlite:///./test_canary.db")
 os.environ["CANARY_MQTT_ENABLED"] = "false"
@@ -16,13 +18,18 @@ os.environ.setdefault("CANARY_DEFAULT_ZONE_ID", "zone_hallway")
 os.environ["CANARY_JWT_SECRET"] = "test-secret"
 os.environ["CANARY_CARE_KEY"] = "dGVzdC1vbmx5LWNhcmUta2V5LTMyLWJ5dGVzLWxvbmc="  # Fernet test key
 
+import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
 
 from app import demo_bridge  # noqa: E402
 from app.config import settings  # noqa: E402
-from app.db import Base, SessionLocal, engine, init_db  # noqa: E402
+from app.db import Base, SessionLocal, engine, get_session, init_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import Incident  # noqa: E402
+from app.notify import escalation  # noqa: E402
 from app.seed import seed  # noqa: E402
 
 # the database file plus its WAL side files (SQLite runs in WAL mode)
@@ -78,3 +85,41 @@ def telemetry(device_id: str, sensor_type: str, value: float, *, zone_id: str, u
         "epoch": epoch,
         "seq": seq,
     }
+
+
+@pytest.fixture
+def intelligence_client(tmp_path, monkeypatch):
+    test_engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'intelligence.db'}")
+    sessions = async_sessionmaker(test_engine, expire_on_commit=False)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        async with test_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            await seed(session)
+            session.add(Incident(
+                id="inc_open", building_id="bld_007", primary_zone_id="zone_boiler",
+                hazard_type="co", state="escalation", severity="critical",
+                opened_ts=datetime.now(timezone.utc),
+            ))
+            await session.commit()
+        try:
+            yield
+        finally:
+            await demo_bridge.drain()
+            await escalation.stop()
+            await test_engine.dispose()
+
+    async def test_session():
+        async with sessions() as session:
+            yield session
+
+    monkeypatch.setattr(app.router, "lifespan_context", lifespan)
+    monkeypatch.setitem(app.dependency_overrides, get_session, test_session)
+    monkeypatch.setattr(escalation, "SessionLocal", sessions)
+    monkeypatch.setattr(demo_bridge, "SessionLocal", sessions)
+    with TestClient(app, headers={"Accept-Language": "en"}) as client:
+        token = client.post("/api/v1/auth/token", json={"username": "mihai"}).json()["access_token"]
+        client.headers["Authorization"] = f"Bearer {token}"
+        yield client, sessions

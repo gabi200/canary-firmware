@@ -1,4 +1,4 @@
-"""Demo incidents sound the real nodes: the first time an incident in the Demo building reaches an
+"""With CANARY_DEMO_ACTUATE_REAL_DEVICES enabled, the first time a Demo incident reaches an
 alarmed state while the hub is in Demo mode, every online node of the Real building gets a buzzer
 TEST (air) or a valve CLOSE (water), so a presentation feels real. In Real mode a stray Demo
 building incident must not close the real valve, so nothing is sent.
@@ -38,7 +38,8 @@ def should_mirror(incident: Incident, from_state: IncidentState, to_state: Incid
     """A critical reading chains through several alarmed states; only the first entry counts.
     A closed incident never reopens (the next reading opens a new one), so this is once per incident."""
     return (
-        incident.building_id == settings.demo_building_id
+        settings.demo_actuate_real_devices
+        and incident.building_id == settings.demo_building_id
         and to_state in ALARMED_STATES
         and from_state not in ALARMED_STATES
     )

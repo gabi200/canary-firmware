@@ -8,18 +8,15 @@ feature dictionary so new models can be trained offline from exported JSON/JSONL
 from __future__ import annotations
 
 import json
-import uuid
 from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Index, String, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Mapped, mapped_column
 
 from app.analytics.signature.features import FEATURE_NAMES
-from app.db import Base
-from app.models import UTCDateTime
+from app.models import SignatureFeedback
 
 VALID_OPERATOR_LABELS: frozenset[str] = frozenset(
     {
@@ -39,42 +36,6 @@ _BENIGN_MODEL_LABELS: frozenset[str] = frozenset({"steam", "cooking", "aerosol",
 _GENUINE_MODEL_LABELS: frozenset[str] = frozenset({"smouldering_fire", "flaming_fire", "gas_leak"})
 
 
-def _uuid() -> str:
-    return uuid.uuid4().hex
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-class SignatureFeedback(Base):
-    """Operator ground-truth label recorded for active learning and model evaluation."""
-
-    __tablename__ = "signature_feedback"
-    __table_args__ = (Index("ix_signature_feedback_building_ts", "building_id", "created_ts"),)
-
-    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
-    building_id: Mapped[str] = mapped_column(String, index=True)
-    incident_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
-    zone_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
-    rules_label: Mapped[str | None] = mapped_column(String, nullable=True)
-    rf_label: Mapped[str | None] = mapped_column(String, nullable=True)
-    gbt_label: Mapped[str | None] = mapped_column(String, nullable=True)
-    operator_label: Mapped[str] = mapped_column(String)
-    operator_note: Mapped[str] = mapped_column(String, default="")
-    features_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    created_by: Mapped[str] = mapped_column(String, default="system")
-    created_ts: Mapped[datetime] = mapped_column(UTCDateTime, default=_now, index=True)
-
-
-async def ensure_feedback_table(session: AsyncSession) -> None:
-    """Create the `signature_feedback` table idempotently if init_db ran before import."""
-    conn = await session.connection()
-    await conn.run_sync(
-        lambda sync_conn: SignatureFeedback.__table__.create(sync_conn, checkfirst=True)
-    )
-
-
 def _matches_operator(predicted: str | None, operator_label: str) -> bool | None:
     """Return True/False if scorable against operator_label, or None if not scorable."""
     if predicted is None or operator_label == "drill":
@@ -91,6 +52,7 @@ def feedback_to_dict(row: SignatureFeedback) -> dict:
         "id": row.id,
         "building_id": row.building_id,
         "incident_id": row.incident_id,
+        "assessment_id": row.assessment_id,
         "zone_id": row.zone_id,
         "rules_label": row.rules_label,
         "rf_label": row.rf_label,
@@ -164,6 +126,7 @@ async def record_feedback(
     building_id: str,
     operator_label: str,
     incident_id: str | None = None,
+    assessment_id: int | None = None,
     zone_id: str | None = None,
     rules_label: str | None = None,
     rf_label: str | None = None,
@@ -174,10 +137,10 @@ async def record_feedback(
 ) -> SignatureFeedback:
     if operator_label not in VALID_OPERATOR_LABELS:
         raise ValueError(f"invalid operator_label: {operator_label!r}")
-    await ensure_feedback_table(session)
     row = SignatureFeedback(
         building_id=building_id,
         incident_id=incident_id,
+        assessment_id=assessment_id,
         zone_id=zone_id,
         rules_label=rules_label,
         rf_label=rf_label,
@@ -197,50 +160,40 @@ async def get_building_agreement_stats(
     building_id: str,
     *,
     recent_limit: int = 20,
+    limit: int | None = None,
 ) -> dict:
-    await ensure_feedback_table(session)
-    rows = list(
-        await session.scalars(
-            select(SignatureFeedback)
-            .where(SignatureFeedback.building_id == building_id)
-            .order_by(SignatureFeedback.created_ts.desc())
-        )
-    )
+    rows = await _recent_feedback(session, building_id, limit)
     return compute_agreement_stats(rows, recent_limit=recent_limit)
+
+
+async def _recent_feedback(
+    session: AsyncSession, building_id: str, limit: int | None,
+) -> Sequence[SignatureFeedback]:
+    return (await session.scalars(
+        select(SignatureFeedback)
+        .where(SignatureFeedback.building_id == building_id)
+        .order_by(SignatureFeedback.created_ts.desc(), SignatureFeedback.id.desc())
+        .limit(limit)
+    )).all()
 
 
 async def export_training_dataset(
     session: AsyncSession,
     building_id: str,
+    *,
+    limit: int | None = None,
 ) -> list[dict]:
     """Return labeled training records aligned to `FEATURE_NAMES`."""
-    await ensure_feedback_table(session)
-    rows = list(
-        await session.scalars(
-            select(SignatureFeedback)
-            .where(SignatureFeedback.building_id == building_id)
-            .order_by(SignatureFeedback.created_ts.asc())
-        )
-    )
+    rows = await _recent_feedback(session, building_id, limit)
     records: list[dict] = []
-    for row in rows:
+    for row in rows if limit is not None else reversed(rows):
         feats = row.features_json if isinstance(row.features_json, dict) else {}
         vector = [feats.get(name) for name in FEATURE_NAMES] if feats else None
         records.append(
             {
-                "id": row.id,
-                "building_id": row.building_id,
-                "incident_id": row.incident_id,
-                "zone_id": row.zone_id,
-                "operator_label": row.operator_label,
-                "rules_label": row.rules_label,
-                "rf_label": row.rf_label,
-                "gbt_label": row.gbt_label,
-                "operator_note": row.operator_note,
+                **feedback_to_dict(row),
                 "features": feats or None,
                 "feature_vector": vector,
-                "created_by": row.created_by,
-                "created_ts": row.created_ts.isoformat() if row.created_ts else None,
             }
         )
     return records

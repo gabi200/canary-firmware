@@ -589,6 +589,27 @@ class SignatureAssessmentRow(Base):
     ts: Mapped[datetime] = _ts_col(index=True)
 
 
+class SignatureFeedback(Base):
+    """Operator ground-truth label recorded for active learning and model evaluation."""
+
+    __tablename__ = "signature_feedback"
+    __table_args__ = (Index("ix_signature_feedback_building_ts", "building_id", "created_ts"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    building_id: Mapped[str] = mapped_column(String, index=True)
+    incident_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    assessment_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    zone_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    rules_label: Mapped[str | None] = mapped_column(String, nullable=True)
+    rf_label: Mapped[str | None] = mapped_column(String, nullable=True)
+    gbt_label: Mapped[str | None] = mapped_column(String, nullable=True)
+    operator_label: Mapped[str] = mapped_column(String)
+    operator_note: Mapped[str] = mapped_column(String, default="")
+    features_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_by: Mapped[str] = mapped_column(String, default="system")
+    created_ts: Mapped[datetime] = _ts_col(index=True)
+
+
 class MotionSensor(Base):
     """An ESPectre Wi-Fi motion board (app.ingestion.espectre) and its retained health / sensing
     state. Motion is evidence of movement only: never a person count or an empty room."""

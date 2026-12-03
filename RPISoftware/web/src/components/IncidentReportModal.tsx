@@ -2,6 +2,8 @@
  * Printable / PDF-ready Post-Incident Report Modal for ISU & HOA records.
  * Uses native browser print (`window.print()`) with dedicated print styles.
  */
+import { useEffect } from "react";
+
 import type { Accounting, Incident, IncidentEvent, Triangulation } from "../api/types";
 import type { RescuePriorityItem } from "../api/intelligenceHooks";
 import { useT } from "../i18n";
@@ -33,13 +35,30 @@ export function IncidentReportModal({
 }: Props) {
   const { t, lang } = useT();
   const ro = lang === "ro";
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const hazard = hazardLabel(incident.hazard_type, t);
   const srcZone = zoneLabel(zoneNames, triangulation?.source_zone_id ?? incident.primary_zone_id);
 
   return (
-    <div className="modal-backdrop print-root" role="dialog" aria-modal="true" aria-label="Incident Report">
+    <div
+      className="modal-backdrop print-root"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Incident Report"
+      onClick={(event) => {
+        if (event.currentTarget === event.target) onClose();
+      }}
+    >
       <div className="modal-card report-sheet">
         <div className="row no-print" style={{ marginBottom: 14, gap: 8 }}>
           <h3 style={{ margin: 0 }}>{ro ? "Raport Incident (ISU / Asociație)" : "Incident Report (ISU / HOA)"}</h3>
@@ -92,13 +111,17 @@ export function IncidentReportModal({
             <div className="panel-label" style={{ marginBottom: 6 }}>
               {ro ? "Prioritate salvare" : "Rescue Priority"}
             </div>
-            {priorities.map((p) => (
-              <div key={p.zone_id} className="row small" style={{ padding: "4px 0", borderBottom: "1px solid var(--border)" }}>
-                <strong>#{p.rank} {p.label}</strong>
-                <div className="spacer" />
-                <span>{p.priority_score}/100 ({p.urgency})</span>
-              </div>
-            ))}
+            {priorities.map((p) => {
+              const count = p.needs_help + p.unaccounted;
+              const people = count === 1 ? (ro ? "persoană" : "person") : (ro ? "persoane" : "people");
+              return (
+                <div key={p.zone_id ?? "unknown-location"} className="row small" style={{ padding: "4px 0", borderBottom: "1px solid var(--border)" }}>
+                  <strong>#{p.rank} {p.zone_id === null && ro ? "Locație necunoscută" : p.label}</strong>
+                  <div className="spacer" />
+                  <span>{p.zone_id === null ? `${count} ${people}` : `${p.priority_score}/100 (${p.urgency})`}</span>
+                </div>
+              );
+            })}
           </div>
         )}
 
