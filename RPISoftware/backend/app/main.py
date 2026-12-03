@@ -24,11 +24,16 @@ from fastapi.responses import JSONResponse
 from app.api.admin import router as admin_router
 from app.api.ai import router as ai_router
 from app.api.cluster import router as cluster_router
+from app.api.comfort import router as comfort_router
+from app.api.demo_director import router as demo_director_router
 from app.api.device_commands import router as commands_router
 from app.api.firmware import router as firmware_router
 from app.api.household import router as household_router
+from app.api.intelligence import router as intelligence_router
+from app.api.ml_feedback import router as ml_feedback_router
 from app.api.motion import router as motion_router
 from app.api.mode import router as mode_router
+from app.api.qa import router as qa_router
 from app.api.zone_normal import router as zone_normal_router
 from app.api.water_impact import router as water_impact_router
 from app.api.scenario import router as scenario_router
@@ -188,6 +193,11 @@ app.include_router(water_impact_router)
 app.include_router(scenario_router)
 app.include_router(software_router)
 app.include_router(mode_router)
+app.include_router(qa_router)
+app.include_router(ml_feedback_router)
+app.include_router(comfort_router)
+app.include_router(intelligence_router)
+app.include_router(demo_director_router)
 
 
 @app.exception_handler(CareUnavailable)

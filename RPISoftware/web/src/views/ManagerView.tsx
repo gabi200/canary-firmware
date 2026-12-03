@@ -8,6 +8,8 @@ import {
   useZones,
 } from "../api/hooks";
 import { Card } from "../components/Card";
+import { AskHubCard } from "../components/AskHubCard";
+import { ComfortDigestCard } from "../components/ComfortDigestCard";
 import { DeviceHealthCard } from "../components/DeviceHealthCard";
 import { EnvironmentCard } from "../components/EnvironmentCard";
 import { EscalationLine } from "../components/EscalationLine";
@@ -139,6 +141,11 @@ export function ManagerView() {
       <div className="grid cols-even" style={{ marginTop: 16 }}>
         <MotionCard />
         <ZoneNormalCard />
+      </div>
+
+      <div className="grid cols-even" style={{ marginTop: 16 }}>
+        <ComfortDigestCard />
+        <AskHubCard incidentId={primary?.id ?? null} />
       </div>
 
       <div className="grid cols-even" style={{ marginTop: 16 }}>

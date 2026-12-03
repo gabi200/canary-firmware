@@ -14,13 +14,14 @@ import json
 
 from app import cluster
 from app.ai import llm
+from app.ai.verifier import verify_brief
 from app.config import settings
 from app.i18n import translate
 
 MAX_CHARS = 800
 
 _LANGUAGE = {"ro": "Romanian", "en": "English"}
-_LLM_LANGUAGES = {"en"}
+_LLM_LANGUAGES = {"en", "ro"}
 # Tokens as English words; each word is a key of the RO catalog (app.i18n).
 _HAZARD = {  # as app.notify.service titles incidents
     "combustible_gas": "Gas leak",
@@ -104,10 +105,29 @@ def _cap(text: str) -> str:
 
 async def generate(facts: dict, lang: str) -> dict:
     """The brief in `lang` (ro | en, anything else is English) as {"text", "source": "llm" | "template",
-    "model", "node"}; `node` is this node, the one that wrote it."""
+    "model", "node", "verified", "fallback_reason"}; `node` is this node, the one that wrote it.
+    Both English and Romanian LLM outputs are gated by `verify_brief` to prevent hallucinated numbers/times."""
     lang = lang if lang in _LANGUAGE else "en"
-    # The 1.5B model writes garbled Romanian that misstates the facts; RO uses the template.
     text = await llm.chat(*prompt(facts, lang)) if lang in _LLM_LANGUAGES else None
+    fallback_reason: str | None = None
     if text:
-        return {"text": _cap(text), "source": "llm", "model": settings.llm_model, "node": cluster.node_name()}
-    return {"text": template(facts, lang), "source": "template", "model": None, "node": cluster.node_name()}
+        capped = _cap(text)
+        check = verify_brief(capped, facts)
+        if check.ok:
+            return {
+                "text": capped,
+                "source": "llm",
+                "model": settings.llm_model,
+                "node": cluster.node_name(),
+                "verified": True,
+                "fallback_reason": None,
+            }
+        fallback_reason = "verification_failed:" + ",".join(check.reasons[:3])
+    return {
+        "text": template(facts, lang),
+        "source": "template",
+        "model": None,
+        "node": cluster.node_name(),
+        "verified": True,
+        "fallback_reason": fallback_reason,
+    }

@@ -224,12 +224,22 @@ async def test_the_llm_writes_the_brief(client, ollama):
     assert all(set(event) == {"time", "state", "reason"} for event in facts["timeline"])
 
 
-async def test_romanian_briefs_skip_the_llm(client, ollama):
+async def test_romanian_briefs_use_fact_checked_llm_or_fallback(client, ollama):
     fake = ollama()
     incident_id = await _incident(client)
     out = await _brief(client, incident_id, "dispecer", "ro")
-    assert (out["source"], out["model"]) == ("template", None) and out["text"].startswith("Scurgere de gaz ")
-    assert fake.chats == []
+    assert (out["source"], out["model"]) == ("llm", MODEL)
+    assert len(fake.chats) == 1
+
+    # Hallucinated count in Romanian is caught by verify_brief -> template fallback
+    fake.reply = {
+        "model": MODEL,
+        "message": {"role": "assistant", "content": "Scurgere de gaz; 99 persoane neconfirmate la 23:59."},
+        "done": True,
+    }
+    fallback = await _brief(client, incident_id, "dispecer", "ro")
+    assert (fallback["source"], fallback["model"]) == ("template", None)
+    assert fallback["text"].startswith("Scurgere de gaz ")
 
 
 async def test_a_slow_llm_gives_the_template(client, ollama, monkeypatch):

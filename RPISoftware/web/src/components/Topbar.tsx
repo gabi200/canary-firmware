@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useT, type MsgKey } from "../i18n";
 import { tokenLabel } from "../lib/labels";
 import { BuildingIcon, SensorIcon, SignOutIcon, SirenIcon, SlidersIcon } from "./Icons";
+import { DemoDirectorDrawer } from "./DemoDirectorDrawer";
 import { LangToggle } from "./LangToggle";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -99,6 +100,7 @@ export function Topbar() {
       <div className="spacer" />
       {setMode.isError && <span className="err">{t("mode.failed")}</span>}
       {hubMode?.mode === "demo" && <span className="pill mode-badge">{t("mode.badge")}</span>}
+      <DemoDirectorDrawer />
       {canSwitch && hubMode && (
         <div className="seg mode-switch" role="group" aria-label={t("mode.label")}>
           {(["demo", "real"] as const).map((m) => (

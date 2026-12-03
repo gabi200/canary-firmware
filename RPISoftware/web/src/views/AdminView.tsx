@@ -8,6 +8,7 @@
 import { NavLink, Navigate, useParams } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
+import { MlFeedbackPanel } from "../components/MlFeedbackPanel";
 import { ScopeBar } from "../components/ScopeBar";
 import { useT, type MsgKey } from "../i18n";
 import { AccountsTab } from "./admin/AccountsTab";
@@ -17,12 +18,13 @@ import { HubTab } from "./admin/HubTab";
 import { RoomsTab } from "./admin/RoomsTab";
 import { WhatIfTab } from "./admin/WhatIfTab";
 
-const TABS: { id: string; label: MsgKey }[] = [
+const TABS: { id: string; label: MsgKey | null; fallback?: string }[] = [
   { id: "accounts", label: "admin.tabAccounts" },
   { id: "rooms", label: "admin.tabRooms" },
   { id: "devices", label: "admin.tabDevices" },
   { id: "firmware", label: "admin.tabFirmware" },
   { id: "hub", label: "admin.tabHub" },
+  { id: "ml", label: null, fallback: "AI / ML" },
   { id: "whatif", label: "admin.tabWhatIf" },
 ];
 
@@ -39,7 +41,7 @@ export function AdminView() {
   return (
     <>
       {/* accounts belong to apartments, not rooms: no room row there; the hub's Pis to no apartment */}
-      {tab !== "hub" && tab !== "whatif" && <ScopeBar rooms={tab !== "accounts"} />}
+      {tab !== "hub" && tab !== "whatif" && tab !== "ml" && <ScopeBar rooms={tab !== "accounts"} />}
       <div className="page-head">
         <h2>{t("admin.title")}</h2>
         <span className="muted">{t("admin.subtitle", { id: buildingId })}</span>
@@ -47,7 +49,7 @@ export function AdminView() {
       <nav className="admin-tabs" aria-label={t("admin.title")}>
         {tabs.map((x) => (
           <NavLink key={x.id} to={`/admin/${x.id}`} className={({ isActive }) => (isActive ? "active" : "")}>
-            {t(x.label)}
+            {x.label ? t(x.label) : x.fallback}
           </NavLink>
         ))}
       </nav>
@@ -56,6 +58,7 @@ export function AdminView() {
       {tab === "devices" && <DevicesTab />}
       {tab === "firmware" && <FirmwareTab />}
       {tab === "hub" && <HubTab />}
+      {tab === "ml" && <MlFeedbackPanel />}
       {tab === "whatif" && <WhatIfTab />}
     </>
   );

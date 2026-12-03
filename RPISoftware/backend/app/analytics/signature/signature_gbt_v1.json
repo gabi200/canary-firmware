@@ -1,0 +1,247 @@
+{
+  "version": "gbt-v1",
+  "feature_names": [
+    "rise_co",
+    "decay_co",
+    "onset_s_co",
+    "rise_gas",
+    "decay_gas",
+    "onset_s_gas",
+    "rise_pm2_5",
+    "decay_pm2_5",
+    "onset_s_pm2_5",
+    "rise_pm1_0",
+    "decay_pm1_0",
+    "onset_s_pm1_0",
+    "rise_pm10",
+    "decay_pm10",
+    "onset_s_pm10",
+    "rh_delta",
+    "temp_delta",
+    "temp_rate",
+    "fine_share",
+    "coarse_share",
+    "presence_frac",
+    "n_samples",
+    "span_s"
+  ],
+  "classes": [
+    "normal",
+    "smouldering_fire",
+    "flaming_fire",
+    "gas_leak",
+    "steam",
+    "cooking",
+    "aerosol"
+  ],
+  "learning_rate": 0.5,
+  "base_score": [0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+  "trees": {
+    "normal": [
+      {
+        "feature": [6, 0, -2, -2, -2],
+        "threshold": [0.28, 0.25, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, 2.4, -2.5, -2.8],
+        "missing_left": [true, true, false, false, false]
+      },
+      {
+        "feature": [3, 15, -2, -2, -2],
+        "threshold": [0.35, 10.0, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, 1.8, -0.8, -3.0],
+        "missing_left": [true, true, false, false, false]
+      },
+      {
+        "feature": [17, 16, -2, -2, -2],
+        "threshold": [1.8, 3.0, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, 1.0, -1.2, -2.5],
+        "missing_left": [true, true, false, false, false]
+      }
+    ],
+    "smouldering_fire": [
+      {
+        "feature": [0, -2, 6, -2, -2],
+        "threshold": [0.28, -2.0, 0.45, -2.0, -2.0],
+        "left": [1, -1, 3, -1, -1],
+        "right": [2, -1, 4, -1, -1],
+        "value": [0.0, -2.2, 0.0, 0.2, 3.2],
+        "missing_left": [true, false, true, false, false]
+      },
+      {
+        "feature": [17, 16, -2, -2, -2],
+        "threshold": [1.9, 7.5, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, 1.8, -1.8, -2.5],
+        "missing_left": [true, true, false, false, false]
+      },
+      {
+        "feature": [7, 1, -2, -2, -2],
+        "threshold": [0.4, 0.4, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, 1.6, 0.3, -1.2],
+        "missing_left": [true, true, false, false, false]
+      },
+      {
+        "feature": [15, -2, -2],
+        "threshold": [8.0, -2.0, -2.0],
+        "left": [1, -1, -1],
+        "right": [2, -1, -1],
+        "value": [0.0, 0.6, -1.0],
+        "missing_left": [true, false, false]
+      }
+    ],
+    "flaming_fire": [
+      {
+        "feature": [17, 16, -2, -2, -2],
+        "threshold": [1.9, 7.5, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, -2.6, 2.8, 3.4],
+        "missing_left": [true, true, false, false, false]
+      },
+      {
+        "feature": [6, 0, -2, -2, -2],
+        "threshold": [0.45, 0.28, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, -2.4, 1.8, 2.4],
+        "missing_left": [true, true, false, false, false]
+      },
+      {
+        "feature": [7, 16, -2, -2, -2],
+        "threshold": [0.4, 3.5, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, 0.2, 1.6, -1.2],
+        "missing_left": [true, true, false, false, false]
+      },
+      {
+        "feature": [15, -2, -2],
+        "threshold": [10.0, -2.0, -2.0],
+        "left": [1, -1, -1],
+        "right": [2, -1, -1],
+        "value": [0.0, 0.4, -0.8],
+        "missing_left": [true, false, false]
+      }
+    ],
+    "gas_leak": [
+      {
+        "feature": [3, -2, 6, -2, -2],
+        "threshold": [0.45, -2.0, 0.3, -2.0, -2.0],
+        "left": [1, -1, 3, -1, -1],
+        "right": [2, -1, 4, -1, -1],
+        "value": [0.0, -3.2, 0.0, 3.8, -1.0],
+        "missing_left": [true, false, true, false, false]
+      },
+      {
+        "feature": [4, 0, -2, -2, -2],
+        "threshold": [0.35, 0.3, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, 2.0, -1.2, -1.0],
+        "missing_left": [true, true, false, false, false]
+      },
+      {
+        "feature": [16, -2, -2],
+        "threshold": [2.5, -2.0, -2.0],
+        "left": [1, -1, -1],
+        "right": [2, -1, -1],
+        "value": [0.0, 1.0, -1.2],
+        "missing_left": [true, false, false]
+      }
+    ],
+    "steam": [
+      {
+        "feature": [15, -2, 6, -2, -2],
+        "threshold": [11.5, -2.0, 0.28, -2.0, -2.0],
+        "left": [1, -1, 3, -1, -1],
+        "right": [2, -1, 4, -1, -1],
+        "value": [0.0, -3.0, 0.0, -0.6, 3.4],
+        "missing_left": [true, false, true, false, false]
+      },
+      {
+        "feature": [0, 16, -2, -2, -2],
+        "threshold": [0.22, 4.5, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, 2.2, -0.6, -2.8],
+        "missing_left": [true, true, false, false, false]
+      },
+      {
+        "feature": [19, 20, -2, -2, -2],
+        "threshold": [1.4, 0.25, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, 0.2, 0.8, 1.6],
+        "missing_left": [true, true, false, false, false]
+      }
+    ],
+    "cooking": [
+      {
+        "feature": [6, -2, 15, -2, 15, -2, -2],
+        "threshold": [0.28, -2.0, 2.8, -2.0, 11.8, -2.0, -2.0],
+        "left": [1, -1, 3, -1, 5, -1, -1],
+        "right": [2, -1, 4, -1, 6, -1, -1],
+        "value": [0.0, -2.8, 0.0, -0.8, 0.0, 2.8, -1.2],
+        "missing_left": [true, false, true, false, true, false, false]
+      },
+      {
+        "feature": [20, -2, 0, -2, -2],
+        "threshold": [0.28, -2.0, 0.55, -2.0, -2.0],
+        "left": [1, -1, 3, -1, -1],
+        "right": [2, -1, 4, -1, -1],
+        "value": [0.0, -1.4, 0.0, 2.2, -2.4],
+        "missing_left": [true, false, true, false, false]
+      },
+      {
+        "feature": [16, -2, 16, -2, -2],
+        "threshold": [0.4, -2.0, 6.2, -2.0, -2.0],
+        "left": [1, -1, 3, -1, -1],
+        "right": [2, -1, 4, -1, -1],
+        "value": [0.0, -0.8, 0.0, 1.8, -1.6],
+        "missing_left": [true, false, true, false, false]
+      },
+      {
+        "feature": [7, -2, -2],
+        "threshold": [0.28, -2.0, -2.0],
+        "left": [1, -1, -1],
+        "right": [2, -1, -1],
+        "value": [0.0, -0.4, 1.4],
+        "missing_left": [true, false, false]
+      }
+    ],
+    "aerosol": [
+      {
+        "feature": [6, -2, 8, -2, -2],
+        "threshold": [0.45, -2.0, 62.0, -2.0, -2.0],
+        "left": [1, -1, 3, -1, -1],
+        "right": [2, -1, 4, -1, -1],
+        "value": [0.0, -2.8, 0.0, 3.0, -1.8],
+        "missing_left": [true, false, false, false, false]
+      },
+      {
+        "feature": [7, -2, 0, -2, -2],
+        "threshold": [0.45, -2.0, 0.22, -2.0, -2.0],
+        "left": [1, -1, 3, -1, -1],
+        "right": [2, -1, 4, -1, -1],
+        "value": [0.0, -1.6, 0.0, 2.6, -2.8],
+        "missing_left": [true, false, true, false, false]
+      },
+      {
+        "feature": [15, 16, -2, -2, -2],
+        "threshold": [7.5, 1.2, -2.0, -2.0, -2.0],
+        "left": [1, 2, -1, -1, -1],
+        "right": [4, 3, -1, -1, -1],
+        "value": [0.0, 0.0, 1.8, -1.2, -1.8],
+        "missing_left": [true, true, false, false, false]
+      }
+    ]
+  }
+}

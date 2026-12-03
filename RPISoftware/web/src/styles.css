@@ -1325,3 +1325,123 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .oz-total { grid-area: total; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .oz-total .icon { width: 14px; height: 14px; }
 .oz-total b { color: var(--text); font-size: 14px; }
+
+
+/* ---------- Canary AI / Analytics / UX Upgrade Components ---------- */
+.stack-xs { display: flex; flex-direction: column; gap: 6px; }
+.stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.stack-md { display: flex; flex-direction: column; gap: 16px; }
+
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-btn { font-size: 12px; opacity: 0.9; }
+.chip-btn:hover { opacity: 1; }
+
+.ok-badge {
+  background: rgba(47, 168, 79, 0.16);
+  color: var(--green-fg, #56c878);
+  border: 1px solid rgba(47, 168, 79, 0.35);
+}
+
+.neutral-pill {
+  background: var(--raised, #1a1e24);
+  color: var(--text-2, #b9bfc8);
+  border: 1px solid var(--border, #23282f);
+}
+
+.rescue-row.urgency-critical { border-left: 3px solid var(--red, #d93a40); }
+.rescue-row.urgency-high { border-left: 3px solid var(--amber, #d4a11e); }
+.rescue-row.urgency-medium { border-left: 3px solid var(--accent, #3b7cf0); }
+
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 13px;
+  background: var(--raised, #1a1e24);
+  border: 1px solid var(--border, #23282f);
+  flex-shrink: 0;
+}
+.rank-badge.urgency-critical { background: rgba(217, 58, 64, 0.22); color: var(--red-fg, #ff7b72); border-color: var(--red, #d93a40); }
+.rank-badge.urgency-high { background: rgba(212, 161, 30, 0.2); color: var(--amber-fg, #e3b54a); border-color: var(--amber, #d4a11e); }
+
+.mini-bar {
+  height: 7px;
+  background: var(--well, #0f1215);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border, #23282f);
+}
+.mini-bar > div {
+  height: 100%;
+  background: var(--red, #d93a40);
+  border-radius: 999px;
+  transition: width 220ms ease;
+}
+
+.director-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 340px;
+  max-width: 90vw;
+  background: var(--panel, #13161a);
+  border: 1px solid var(--border-strong, #323943);
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  z-index: 60;
+}
+
+.director-item {
+  width: 100%;
+  background: var(--well, #0f1215);
+  border: 1px solid var(--border, #23282f);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.director-item:hover:not(:disabled) {
+  border-color: var(--accent, #3b7cf0);
+  background: var(--raised, #1a1e24);
+}
+.director-item:disabled { opacity: 0.6; cursor: wait; }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 90;
+}
+.modal-card {
+  width: 720px;
+  max-width: 100%;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--panel, #13161a);
+  border: 1px solid var(--border-strong, #323943);
+  border-radius: 12px;
+  padding: 20px 24px;
+}
+.report-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border, #23282f);
+}
+
+@media print {
+  .no-print, .rail, .topbar { display: none !important; }
+  .modal-backdrop { position: static; background: #fff; padding: 0; }
+  .modal-card { max-height: none; border: none; background: #fff; color: #111; box-shadow: none; width: 100%; }
+}

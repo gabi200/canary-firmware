@@ -10,6 +10,7 @@ server the probe found offline. chat() answers None on any failure: callers fall
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 import json
 import logging
 import re
@@ -128,4 +129,67 @@ async def chat(system: str, user: str) -> str | None:
         log.warning("LLM %s failed: %r", settings.llm_model, exc)
         return None
     finally:
+        _slot.release()
+
+
+async def chat_stream(system: str, user: str) -> AsyncIterator[str]:
+    """Stream text chunks from hailo-ollama (/api/chat with stream=true), stripping <think> blocks.
+    Yields nothing when the LLM is unconfigured, offline, or fails."""
+    if not settings.llm_url or _online is False:
+        return
+    body = json.dumps({
+        "model": settings.llm_model,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        "stream": True,
+    }).encode()
+    try:
+        await asyncio.wait_for(_slot.acquire(), CHAT_TIMEOUT_S)
+    except asyncio.TimeoutError:
+        return
+    queue: asyncio.Queue[str | None] = asyncio.Queue()
+    loop = asyncio.get_running_loop()
+
+    def _worker() -> None:
+        url = settings.llm_url.rstrip("/") + "/api/chat"
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+        in_think = False
+        try:
+            with urllib.request.urlopen(req, timeout=CHAT_TIMEOUT_S) as resp:  # noqa: S310
+                for raw_line in resp:
+                    line = raw_line.decode("utf-8", "replace").strip()
+                    if not line:
+                        continue
+                    try:
+                        doc = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    msg = doc.get("message")
+                    token = msg.get("content") if isinstance(msg, dict) else doc.get("response")
+                    if not isinstance(token, str) or not token:
+                        continue
+                    if "<think>" in token:
+                        in_think = True
+                        token = token.split("<think>", 1)[0]
+                    if in_think:
+                        if "</think>" in token:
+                            in_think = False
+                            token = token.split("</think>", 1)[1]
+                        else:
+                            continue
+                    if token:
+                        loop.call_soon_threadsafe(queue.put_nowait, token)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("LLM stream %s failed: %r", settings.llm_model, exc)
+        finally:
+            loop.call_soon_threadsafe(queue.put_nowait, None)
+
+    task = asyncio.create_task(asyncio.to_thread(_worker))
+    try:
+        while True:
+            chunk = await queue.get()
+            if chunk is None:
+                break
+            yield chunk
+    finally:
+        await task
         _slot.release()

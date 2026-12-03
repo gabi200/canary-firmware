@@ -7,14 +7,19 @@ a template wherever there is no LLM. Same roles and 404s as the incident account
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone, tzinfo
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai import offload
+from app import cluster
+from app.ai import brief as brief_mod, llm, offload
+from app.ai.verifier import verify_brief
+from app.config import settings
 from app.analytics.service import AnalyticsService
 from app.db import get_session
 from app.enums import Role
@@ -102,3 +107,67 @@ async def incident_brief(
         node=brief["node"],
         generated_ts=datetime.now(timezone.utc).replace(microsecond=0),
     )
+
+
+@router.get("/incidents/{incident_id}/brief/stream")
+async def incident_brief_stream(
+    incident_id: str,
+    _: Principal = Depends(require_roles(Role.hoa_manager, Role.dispatcher_external)),
+    session: AsyncSession = Depends(get_session),
+) -> StreamingResponse:
+    """Stream the incident brief over SSE (text/event-stream) with post-generation fact verification."""
+    incident = await session.get(Incident, incident_id)
+    if incident is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "incident not found")
+    facts = await _facts(session, incident)
+    lang = current_language()
+    await session.close()
+
+    async def _gen():
+        chunks: list[str] = []
+        system_msg, user_msg = brief_mod.prompt(facts, lang if lang in brief_mod._LANGUAGE else "en")
+        async for tok in llm.chat_stream(system_msg, user_msg):
+            chunks.append(tok)
+            yield f"data: {json.dumps({'type': 'chunk', 'text': tok}, ensure_ascii=False)}\n\n"
+
+        generated = "".join(chunks).strip()
+        fallback_reason: str | None = None
+        if generated:
+            capped = brief_mod._cap(generated)
+            check = verify_brief(capped, facts)
+            if check.ok:
+                payload = {
+                    "type": "done",
+                    "incident_id": incident_id,
+                    "text": capped,
+                    "source": "llm",
+                    "model": settings.llm_model,
+                    "node": cluster.node_name(),
+                    "verified": True,
+                    "fallback_reason": None,
+                    "generated_ts": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+                }
+                yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                return
+            fallback_reason = "verification_failed:" + ",".join(check.reasons[:3])
+
+        tpl = brief_mod.template(facts, lang if lang in brief_mod._LANGUAGE else "en")
+        if not chunks:
+            # Emit sentence-by-sentence chunks so the UI streams smoothly even in template mode
+            for part in tpl.split(". "):
+                piece = part if part.endswith(".") else part + ". "
+                yield f"data: {json.dumps({'type': 'chunk', 'text': piece}, ensure_ascii=False)}\n\n"
+        payload = {
+            "type": "done",
+            "incident_id": incident_id,
+            "text": tpl,
+            "source": "template",
+            "model": None,
+            "node": cluster.node_name(),
+            "verified": True,
+            "fallback_reason": fallback_reason,
+            "generated_ts": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        }
+        yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(_gen(), media_type="text/event-stream")
