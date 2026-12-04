@@ -42,6 +42,7 @@ _HAZARD_LABEL = {
     "co": "Carbon monoxide",
     "water_leak": "Water leak",
     "particulate": "Smoke / particulates",
+    "seismic": "Earthquake",
 }
 
 # Resident guidance for hazards that never auto-evacuate: telling people to
@@ -51,10 +52,15 @@ _ALARM_BODY = {
     "Avoid the area and check the unit.",
     "particulate": "Smoke or heavy particulates detected. Check for smoke or fire and ventilate if safe. "
     "If there is a fire, leave and call 112.",
+    "seismic": "Earthquake shaking detected across the building. Drop, cover and hold on. "
+    "When the shaking stops, use the stairs, not the lift, and leave if there is damage. "
+    "Gas may have been shut off as a precaution.",
 }
 _CLEAR_BODY = {
     "water_leak": "The leak sensor is dry again. Once the leak is fixed, reopen the shut-off valve if one is fitted.",
     "particulate": "Particulate levels are back to normal.",
+    "seismic": "The earthquake incident was closed by the building manager. "
+    "Gas stays off until it is checked and reopened on site.",
 }
 
 # states that alert residents directly

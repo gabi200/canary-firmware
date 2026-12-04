@@ -120,6 +120,7 @@ RO: dict[str, str] = {
     # incident titles (building summary headline)
     "Gas leak": "Scurgere de gaz",
     "Smoke / particulates": "Fum / particule",
+    "Earthquake": "Cutremur",
     "{hazard} ALARM": "ALARMĂ: {hazard}",
     "EVACUATE NOW — {hazard}": "EVACUAȚI ACUM — {hazard}",
     "{hazard} escalated": "{hazard} — incident escaladat",
@@ -139,6 +140,16 @@ RO: dict[str, str] = {
     "If there is a fire, leave and call 112.":
         "Fum sau multe particule detectate. Verificați dacă există fum sau foc și aerisiți dacă e sigur. "
         "Dacă e un incendiu, ieșiți și sunați la 112.",
+    "Earthquake shaking detected across the building. Drop, cover and hold on. "
+    "When the shaking stops, use the stairs, not the lift, and leave if there is damage. "
+    "Gas may have been shut off as a precaution.":
+        "Seism detectat în toată clădirea. Aplecați-vă, adăpostiți-vă și țineți-vă bine. "
+        "După ce se oprește, folosiți scările, nu liftul, și ieșiți dacă există avarii. "
+        "Gazul poate fi oprit ca măsură de precauție.",
+    "The earthquake incident was closed by the building manager. "
+    "Gas stays off until it is checked and reopened on site.":
+        "Incidentul seismic a fost închis de administrator. "
+        "Gazul rămâne oprit până este verificat și redeschis la fața locului.",
     "Evacuate via the safe route to the assembly point. Check in when safe.":
         "Evacuați pe traseul sigur până la punctul de adunare. Confirmați în aplicație când sunteți în siguranță.",
     "Incident escalated to monitoring/emergency partners.":
