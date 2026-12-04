@@ -1,0 +1,140 @@
+"""Demo Director earthquake scenario: simulator hand-off, scripted fallback, reset reopens valves."""
+
+from __future__ import annotations
+
+import itertools
+import json
+
+import pytest
+from sqlalchemy import select
+
+from app import seismic
+from app.db import SessionLocal
+from app.ingestion import broker, hardware
+from app.ingestion.hardware import handle_hardware_message
+from app.models import Incident, IncidentEvent
+from tests.conftest import auth_token
+from tests.hardware_docs import GAS_VALVE_SECTION, SEISMIC_SECTION, air_doc
+
+BLD = "bld_007"
+CONTROL = "canary/demo-sim/control"
+CLOSED = {"state": "closed", "reason": "seismic"}
+
+
+class FakeMqtt:
+    def __init__(self) -> None:
+        self.published: list[tuple[str, str, int, bool]] = []
+
+    async def publish(self, topic: str, payload: str, *, qos: int = 0, retain: bool = False) -> None:
+        self.published.append((topic, payload, qos, retain))
+
+
+@pytest.fixture(autouse=True)
+def mqtt(monkeypatch):
+    hardware.reset_state()
+    fake = FakeMqtt()
+    monkeypatch.setattr(broker, "client", fake)
+    yield fake
+    hardware.reset_state()
+
+
+_uptime = itertools.count(100_000, 10_000)
+
+
+async def _air(base: str, **sections) -> None:
+    doc = air_doc(uptime_ms=next(_uptime), **sections)
+    await handle_hardware_message(f"{base}/status", json.dumps(doc).encode())
+
+
+async def _demo(client) -> dict:
+    hdr = {"Authorization": f"Bearer {await auth_token(client, 'mihai')}"}
+    r = await client.put("/api/v1/mode", json={"mode": "demo"}, headers=hdr)
+    assert r.status_code == 200, r.text
+    return hdr
+
+
+async def _run(client, hdr, scenario="earthquake"):
+    return await client.post(f"/api/v1/demo/scenarios/{scenario}", headers=hdr)
+
+
+async def _seismic_incidents() -> list[Incident]:
+    async with SessionLocal() as s:
+        return list((await s.scalars(select(Incident).where(
+            Incident.building_id == BLD, Incident.hazard_type == "seismic",
+            Incident.state.notin_(("resolution", "false_alarm", "normal"))))).all())
+
+
+async def test_earthquake_listed(client):
+    hdr = await _demo(client)
+    r = await client.get("/api/v1/demo/scenarios", headers=hdr)
+    quake = next(s for s in r.json()["scenarios"] if s["id"] == "earthquake")
+    assert quake["title_en"] == "Earthquake (building-wide shaking + gas shutoff)"
+    assert quake["title_ro"] == "Cutremur (seism în toată clădirea + închiderea gazului)"
+
+
+async def test_director_script_mode(client):
+    hdr = await _demo(client)
+    r = await _run(client, hdr)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"ok": True, "scenario_id": "earthquake", "mode": "script"}
+    incs = await _seismic_incidents()
+    assert len(incs) == 1
+    assert incs[0].state == "escalation"
+    assert incs[0].severity == "critical"
+    assert sorted(incs[0].distinct_device_ids) == [
+        "dev_seismic_boiler", "dev_seismic_hallway", "dev_seismic_kitchen"]
+
+
+async def test_director_simulator_mode(client, mqtt):
+    hdr = await _demo(client)
+    await _air("demo-air-kitchen", seismic=SEISMIC_SECTION)
+    r = await _run(client, hdr)
+    assert r.json() == {"ok": True, "scenario_id": "earthquake", "mode": "simulator"}
+    sent = [p for p in mqtt.published if p[0] == CONTROL]
+    assert len(sent) == 1
+    topic, payload, qos, retain = sent[0]
+    body = json.loads(payload)
+    assert (qos, retain) == (1, False)
+    assert body["scenario"] == "earthquake" and body["rooms"] == "all" and body["request_id"]
+    assert await _seismic_incidents() == []
+
+
+async def test_director_falls_back_when_broker_down(client, monkeypatch):
+    hdr = await _demo(client)
+    await _air("demo-air-kitchen", seismic=SEISMIC_SECTION)
+    monkeypatch.setattr(broker, "client", None)
+    r = await _run(client, hdr)
+    assert r.status_code == 200
+    assert r.json()["ok"] is True and r.json()["mode"] == "script"
+    assert len(await _seismic_incidents()) == 1
+
+
+async def test_director_twice_one_incident(client, mqtt):
+    hdr = await _demo(client)
+    await _air("demo-air-kitchen", gas_valve=GAS_VALVE_SECTION)
+    for _ in range(2):
+        assert (await _run(client, hdr)).json()["mode"] == "script"
+        await seismic.drain()
+    incs = await _seismic_incidents()
+    assert len(incs) == 1
+    async with SessionLocal() as s:
+        events = (await s.scalars(select(IncidentEvent).where(
+            IncidentEvent.incident_id == incs[0].id, IncidentEvent.reason == "gas_shutoff_requested"))).all()
+    assert len(events) == 1
+
+
+async def test_reset_reopens_demo_valves(client, mqtt):
+    hdr = await _demo(client)
+    await _air("demo-air-kitchen", gas_valve=CLOSED)
+    r = await _run(client, hdr, "reset_demo")
+    assert r.status_code == 200, r.text
+    assert ("demo-air-kitchen/gas-valve/set", "OPEN", 1, False) in mqtt.published
+    assert not any(p[1] == "CLOSE" for p in mqtt.published)
+    controls = [json.loads(p[1]) for p in mqtt.published if p[0] == CONTROL]
+    assert {"scenario": "normal", "rooms": "all"} in controls
+
+
+async def test_earthquake_requires_demo_mode(client):
+    hdr = {"Authorization": f"Bearer {await auth_token(client, 'mihai')}"}
+    r = await _run(client, hdr)
+    assert r.status_code == 409
