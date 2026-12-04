@@ -167,6 +167,9 @@ async def run_demo_scenario(
     seq_base = randbits(57) << 6
 
     if scenario_id == "reset_demo":
+        # Simulator first: its rooms go quiet at once (no seismic clear hold), so no danger
+        # heartbeat arrives after the incidents below are resolved to open a new one.
+        await _publish_control("normal")
         open_incs = (
             await session.scalars(
                 select(Incident).where(
@@ -191,7 +194,6 @@ async def run_demo_scenario(
             d.status = "online"
             d.last_seen_ts = now
         await session.commit()
-        await _publish_control("normal")
         for node in await _demo_air_nodes(session):
             if gas_valve_state((node.last_status or {}).get("gas_valve")) != "closed":
                 continue

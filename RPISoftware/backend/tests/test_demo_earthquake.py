@@ -8,11 +8,11 @@ import json
 import pytest
 from sqlalchemy import select
 
-from app import seismic
+from app import commands, seismic
 from app.db import SessionLocal
 from app.ingestion import broker, hardware
 from app.ingestion.hardware import handle_hardware_message
-from app.models import Incident, IncidentEvent
+from app.models import Incident, IncidentEvent, Node
 from tests.conftest import auth_token
 from tests.hardware_docs import GAS_VALVE_SECTION, SEISMIC_SECTION, air_doc
 
@@ -138,3 +138,42 @@ async def test_earthquake_requires_demo_mode(client):
     hdr = {"Authorization": f"Bearer {await auth_token(client, 'mihai')}"}
     r = await _run(client, hdr)
     assert r.status_code == 409
+
+
+async def test_reset_publishes_normal_before_resolving(client, mqtt, monkeypatch):
+    """The simulator must be told `normal` while the incident is still open: its seismic channel
+    then reads ok at once, so no danger heartbeat after the reset can open a fresh incident."""
+    hdr = await _demo(client)
+    assert (await _run(client, hdr)).json()["mode"] == "script"
+    assert len(await _seismic_incidents()) == 1
+    open_at_publish: list[int] = []
+    publish = mqtt.publish
+
+    async def recording(topic, payload, *, qos=0, retain=False):
+        if topic == CONTROL:
+            open_at_publish.append(len(await _seismic_incidents()))
+        await publish(topic, payload, qos=qos, retain=retain)
+
+    monkeypatch.setattr(mqtt, "publish", recording)
+    r = await _run(client, hdr, "reset_demo")
+    assert r.json()["resolved"] >= 1
+    assert open_at_publish == [1]
+    assert await _seismic_incidents() == []
+
+
+async def test_reset_skips_too_soon_offline_and_foreign_nodes(client, mqtt, monkeypatch):
+    hdr = await _demo(client)
+    for base in ("demo-air-kitchen", "demo-air-hall", "demo-air-bath", "air-kitchen"):
+        await _air(base, gas_valve=CLOSED)
+    await handle_hardware_message("demo-air-hall/availability", b"offline")
+    real_too_soon = commands.too_soon
+
+    async def too_soon(session, node_id):
+        node = await session.get(Node, node_id)
+        return node.mqtt_base == "demo-air-bath" or await real_too_soon(session, node_id)
+
+    monkeypatch.setattr(commands, "too_soon", too_soon)
+    r = await _run(client, hdr, "reset_demo")
+    assert r.status_code == 200, r.text
+    opened = sorted(p[0] for p in mqtt.published if p[1] == "OPEN")
+    assert opened == ["demo-air-kitchen/gas-valve/set"]

@@ -553,6 +553,35 @@ class EarthquakeScenario(unittest.TestCase):
             self.assertEqual(sim.air.alarm_state, "inactive", "the alarm cleared after the shaking")
             self.assertLess(sim.air.pga_g, 0.01)
 
+    def test_control_normal_clears_seismic_at_once(self):
+        """A demo reset right after a quake: the next status is seismic ok, no clear hold, so the
+        hub's Reset does not see fresh danger heartbeats and open a new incident."""
+        random.seed(5)
+        sim = next(s for s in self.building.sims if s.room.zone_id == "zone_kitchen")
+        for node in (sim.air, sim.water):
+            node.boot(0.0)
+        clock = {"t": 0.0}
+        with mock.patch.object(hw_sim.Clock, "now", lambda self: clock["t"]), \
+                mock.patch.object(hw_sim.Node, "connect"), mock.patch.object(hw_sim.Node, "drop"):
+            sim.air.client, sim.air.connected = mock.Mock(), True
+            sim.play("earthquake")
+            while sim.air.channels["seismic"].state != "danger" and clock["t"] < 30.0:
+                sim.tick()
+                clock["t"] += 0.1
+            self.assertEqual(sim.air.alarm_hazard, "seismic")
+            sim.air.client.publish.reset_mock()
+            reply = self.building.handle_control(b'{"scenario":"normal","rooms":"all"}')
+            self.assertTrue(reply["ok"])
+            sim.tick()
+            statuses = [c.args[1] for c in sim.air.client.publish.call_args_list
+                        if c.args[0] == "air-kitchen/status"]
+            self.assertTrue(statuses, "a status is published at once")
+            doc = json.loads(statuses[0])
+            self.assertEqual(doc["seismic"]["state"], "ok")
+            self.assertNotEqual(doc["alarm"]["hazard"], "seismic")
+            self.assertFalse(doc["alarm"]["sounding"])
+            self.assertEqual(doc["gas_valve"]["state"], "closed", "the valve is the hub's to reopen")
+
     def test_gas_console_actions(self):
         self.assertEqual(bs.ACTIONS["gas-close"], (("air", "gas-valve/set", "CLOSE"),))
         self.assertEqual(bs.ACTIONS["gas-open"], (("air", "gas-valve/set", "OPEN"),))

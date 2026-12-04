@@ -657,6 +657,8 @@ class RoomSim(Sim):
     def play(self, name: str) -> str:
         """Switch to a scenario now (no warm-up wait)."""
         reset_environment(self)
+        if name == "normal":
+            self.air.reset_seismic(self.clock.now())
         if self.started:
             for node in self.nodes:  # a scenario cut short (offline, reboot) may have left one off
                 if node.client is None:

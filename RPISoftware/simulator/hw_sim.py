@@ -443,6 +443,17 @@ class AirNode(Node):
     def set_pga(self, v: float) -> None:
         self.pga_g = max(0.0, v)
 
+    def reset_seismic(self, now: float) -> None:
+        """Demo reset (a room told to play `normal`): the shaking is over at once, without the
+        30 s clear hold, so the next status already reads ok. The gas valve stays as it is."""
+        channel = getattr(self, "channels", {}).get("seismic")
+        if channel is None:
+            return
+        self.pga_window = []
+        channel.state, channel.candidate = "ok", None
+        self.step(now)  # recompute the alarm
+        self.mark("change")
+
     def set_co(self, v: float) -> None:
         self.co_ppm = int(round(v))
 
