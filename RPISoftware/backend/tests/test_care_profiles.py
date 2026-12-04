@@ -72,7 +72,7 @@ async def test_crud_validation_and_owner_only(client):
     grandma = await _create(client, "ana")
     assert set(grandma) == PROFILE_KEYS
     assert (grandma["unit_label"], grandma["display_name"], grandma["is_self"], grandma["needs"], grandma["note"]) == (
-        "Ap. 12", GRANDMA, False, ["wheelchair", "medical_device"], NOTE,
+        "Apt. 12", GRANDMA, False, ["wheelchair", "medical_device"], NOTE,
     )
     assert (await client.get(url, headers=ana)).json() == [grandma]
 
@@ -150,8 +150,8 @@ async def test_roster_priority_only_while_the_incident_is_open(client, monkeypat
     assert (len(roster["priority"]), roster["priority_awaiting"]) == (3, 3)
     entry = next(p for p in roster["priority"] if p["care_profile_id"] == grandma["id"])
     assert entry == {
-        "care_profile_id": grandma["id"], "display_name": GRANDMA, "unit_id": "unit_0312", "unit_label": "Ap. 12",
-        "floor_label": "Etaj 3", "needs": ["wheelchair", "medical_device"], "note": NOTE, "status": "unknown",
+        "care_profile_id": grandma["id"], "display_name": GRANDMA, "unit_id": "unit_0312", "unit_label": "Apt. 12",
+        "floor_label": "Floor 3", "needs": ["wheelchair", "medical_device"], "note": NOTE, "status": "unknown",
         "status_ts": None, "contact_name": "Ana Popescu", "contact_phone": "+40700000001",
     }
 
@@ -231,7 +231,7 @@ async def test_without_the_key_care_endpoints_503_and_the_rest_works(client, mon
         roster = (await client.get(f"/api/v1/incidents/{incident['id']}/roster", headers=mihai)).json()
         [person] = roster["priority"]
         assert (person["unit_label"], person["contact_phone"], person["display_name"], person["needs"]) == (
-            "Ap. 12", "+40700000001", "", [],
+            "Apt. 12", "+40700000001", "", [],
         )
         assert (await client.get("/api/v1/buildings/bld_007/summary", headers=ana)).status_code == 200
 

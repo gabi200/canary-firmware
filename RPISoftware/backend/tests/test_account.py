@@ -29,9 +29,9 @@ async def test_get_me_for_a_resident_and_for_staff(client):
     assert me == {
         "user_id": "usr_ana", "username": "ana", "display_name": "Ana Popescu", "role": "resident",
         "phone": "+40700000001", "email": "", "language": "ro",
-        "units": [{"unit_id": "unit_0312", "unit_label": "Ap. 12", "building_id": "bld_007", "floor_label": "Etaj 3",
+        "units": [{"unit_id": "unit_0312", "unit_label": "Apt. 12", "building_id": "bld_007", "floor_label": "Floor 3",
                    "kind": "residential"},
-                  {"unit_id": "unit_live", "unit_label": "Live", "building_id": "bld_live", "floor_label": "Parter",
+                  {"unit_id": "unit_live", "unit_label": "Live", "building_id": "bld_live", "floor_label": "Ground floor",
                    "kind": "common"}],
     }
     staff = (await client.get(ME, headers=await _hdr(client, "mihai"))).json()

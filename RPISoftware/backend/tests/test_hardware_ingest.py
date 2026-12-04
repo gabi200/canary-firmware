@@ -291,7 +291,7 @@ async def test_summary_for_resident_is_analysis_only(client):
     assert (body["status"], body["headline"], body["nodes_total"], body["nodes_online"]) == ("ok", "All clear", 2, 2)
     [zone] = body["zones"]
     # Who is home is manager/dispatcher-only (like /occupancy): hidden from residents.
-    assert (zone["zone_id"], zone["zone_label"], zone["status"], zone["occupied"]) == ("zone_hallway", "Hol scară", "ok", None)
+    assert (zone["zone_id"], zone["zone_label"], zone["status"], zone["occupied"]) == ("zone_hallway", "Stair hall", "ok", None)
     assert all(i["key"] != "occupancy" for n in zone["nodes"] for i in n["indicators"])
     manager = (await client.get("/api/v1/buildings/bld_007/summary", headers=await _hdr(client, "mihai"))).json()
     assert manager["zones"][0]["occupied"] is True
@@ -629,7 +629,7 @@ async def test_patch_moves_node_and_its_devices(client, ws_events):
                               .order_by(SensorReading.id.desc()).limit(1))
     assert zone == "zone_kitchen"
     summary = (await client.get("/api/v1/buildings/bld_007/summary", headers=mihai)).json()
-    assert [(z["zone_id"], z["zone_label"]) for z in summary["zones"]] == [("zone_kitchen", "Bucătărie")]
+    assert [(z["zone_id"], z["zone_label"]) for z in summary["zones"]] == [("zone_kitchen", "Kitchen")]
 
     assert (await client.patch("/api/v1/nodes/canary", json={"zone_id": "nope"}, headers=mihai)).status_code == 400
     assert (await client.patch("/api/v1/nodes/nope", json={"name": "x"}, headers=mihai)).status_code == 404

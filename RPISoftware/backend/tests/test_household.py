@@ -67,7 +67,7 @@ async def test_create_list_revoke_store_only_the_hash(client):
     assert invite["code"] not in raw
 
     [listed] = (await client.get(INVITES, headers=ana)).json()
-    assert listed == {"id": invite["id"], "unit_id": "unit_0312", "unit_label": "Ap. 12", "care_profile_id": None,
+    assert listed == {"id": invite["id"], "unit_id": "unit_0312", "unit_label": "Apt. 12", "care_profile_id": None,
                       "care_profile_name": None, "created_ts": listed["created_ts"], "expires_ts": invite["expires_ts"]}
     assert (await client.get(INVITES, headers=ioana)).json() == []
 
@@ -108,7 +108,7 @@ async def test_preview_never_shows_needs_and_dead_codes_look_alike(client):
     assert set(preview) == PREVIEW_KEYS
     assert (preview["building_name"], preview["unit_label"], preview["floor_label"], preview["inviter_name"],
             preview["has_care_profile"], preview["care_profile_name"]) == (
-        "Demo", "Ap. 12", "Etaj 3", "Ana Popescu", True, "Bunica Maria")
+        "Demo", "Apt. 12", "Floor 3", "Ana Popescu", True, "Bunica Maria")
     assert NOTE not in resp.text and "wheelchair" not in resp.text
     assert (await client.get(f"/api/v1/household/invites/{invite['code']}",
                              headers=await _hdr(client, "mihai"))).status_code == 200  # any authenticated user
@@ -143,7 +143,7 @@ async def test_accept_roles_single_use_and_already_member(client):
         assert (await client.post(accept, json=body, headers=dan)).status_code == 422, body
 
     resp = await client.post(accept, json={"take_over_care_profile": False, "consent": False}, headers=dan)
-    assert (resp.status_code, resp.json()) == (200, {"unit_id": "unit_0312", "unit_label": "Ap. 12",
+    assert (resp.status_code, resp.json()) == (200, {"unit_id": "unit_0312", "unit_label": "Apt. 12",
                                                      "building_id": "bld_007", "care_profile_id": None})
     assert [u["unit_id"] for u in (await client.get("/api/v1/me", headers=dan)).json()["units"]] == ["unit_0312"]
     assert grandma["id"] in [p["id"] for p in (await client.get("/api/v1/me/care-profiles", headers=ana)).json()]
@@ -197,7 +197,7 @@ async def test_members_and_leaving(client):
     await _new_resident("dan")
     dan, ana = await _hdr(client, "dan"), await _hdr(client, "ana")
     [unit] = (await client.get("/api/v1/me/household", headers=ana)).json()
-    assert (unit["unit_id"], unit["unit_label"]) == ("unit_0312", "Ap. 12")
+    assert (unit["unit_id"], unit["unit_label"]) == ("unit_0312", "Apt. 12")
     assert {(m["display_name"], m["is_me"], m["since"]) for m in unit["members"]} == {
         ("Ana Popescu", True, None), ("Ioana Popescu", False, None)}
     assert all(set(m) == {"user_id", "display_name", "is_me", "since"} for m in unit["members"])

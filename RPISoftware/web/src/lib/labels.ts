@@ -12,7 +12,7 @@ export function prettyId(id?: string | null): string {
 
 /** id -> human label map from the building's zones (seeded labels like "Bucătărie"). A label
  *  that several zones share gets its apartment: "Bucătărie · Ap. 12"; unique labels stay plain.
- *  Building data: shown verbatim, never translated. */
+ *  Building data: the hub sends known Romanian names in English to English clients. */
 export function buildZoneNames(zones?: Zone[]): Map<string, string> {
   const label = (z: Zone) => z.label || prettyId(z.id);
   const key = (z: Zone) => label(z).trim().toLocaleLowerCase();
@@ -57,7 +57,7 @@ export const trustReasonLabel = (reason: string, t: TFn) => tokenLabel(t, "trust
 /** Node kind (air / water) -> label. */
 export const kindLabel = (kind: string, t: TFn) => tokenLabel(t, "kind", kind);
 
-/** Zone kind token (kitchen, hallway, ...) -> label; the zone's own name is never translated. */
+/** Zone kind token (kitchen, hallway, ...) -> label. */
 export const zoneKindLabel = (kind: string, t: TFn) => tokenLabel(t, "zonekind", kind);
 
 /** The zone kind as a note under its name, or "" when the name already says it

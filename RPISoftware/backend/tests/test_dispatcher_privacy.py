@@ -65,6 +65,6 @@ async def test_dispatcher_readings_include_presence_only_during_an_open_incident
 async def test_zones_carry_unit_and_floor_labels(client):
     zones = (await client.get("/api/v1/buildings/bld_007/zones", headers=await _hdr(client, "mihai"))).json()
     by_id = {z["id"]: z for z in zones}
-    assert (by_id["zone_kitchen"]["unit_label"], by_id["zone_kitchen"]["floor_label"]) == ("Ap. 12", "Etaj 3")
-    assert (by_id["zone_hallway"]["unit_label"], by_id["zone_hallway"]["floor_label"]) == ("Spații comune", "Etaj 3")
+    assert (by_id["zone_kitchen"]["unit_label"], by_id["zone_kitchen"]["floor_label"]) == ("Apt. 12", "Floor 3")
+    assert (by_id["zone_hallway"]["unit_label"], by_id["zone_hallway"]["floor_label"]) == ("Common areas", "Floor 3")
     assert by_id["zone_kitchen"]["floor_id"] == "flr_03"  # existing fields unchanged

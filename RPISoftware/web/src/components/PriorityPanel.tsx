@@ -100,7 +100,7 @@ function NeedChip({ need }: { need: string }) {
   );
 }
 
-/** Unit and floor labels are building data ("Ap. 12", "Etaj 3"): shown verbatim. */
+/** Unit and floor labels are building data ("Ap. 12", "Etaj 3"), in English from the hub for English. */
 export const where = (p: PriorityPerson) => [p.unit_label ?? p.unit_id, p.floor_label].filter(Boolean).join(" · ");
 
 /** `tel:` keeps digits and a leading +. */

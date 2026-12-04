@@ -14,6 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from app import cluster
+from app.place_names import english
 from app.ai import brief, llm, offload
 from app.config import settings
 from app.ingestion import hardware
@@ -156,8 +157,8 @@ async def test_template_brief_in_english_and_romanian(client):
     assert set(en) == {"incident_id", "text", "source", "model", "node", "generated_ts"}
     assert (en["incident_id"], en["source"], en["model"], en["node"]) == (incident_id, "template", None, "hub")
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", en["generated_ts"])
-    assert re.match(r"Gas leak in Bucătărie \(Ap\. 12\) since (\d{4}-\d\d-\d\d )?\d\d:\d\d; "
-                    r"state: evacuation, severity: critical\. Estimated source: Bucătărie \(Ap\. 12\), "
+    assert re.match(r"Gas leak in Kitchen \(Apt\. 12\) since (\d{4}-\d\d-\d\d )?\d\d:\d\d; "
+                    r"state: evacuation, severity: critical\. Estimated source: Kitchen \(Apt\. 12\), "
                     r"confidence \d+%\. People present \(estimate\): 3; confirmed safe: 1; need help: 0; "
                     r"unaccounted: 2\.$", en["text"]), en["text"]
 
@@ -177,7 +178,7 @@ async def test_template_names_the_signature(client, _fresh_hub_state):
                          headers=await _hdr(client, "mihai"))
     [inc] = r.json()
     en = (await _brief(client, inc["id"], lang="en"))["text"]
-    assert en.startswith("Smoke / particulates in Hol scară (Spații comune) since ")
+    assert en.startswith("Smoke / particulates in Stair hall (Common areas) since ")
     assert "state: verification" in en and "The sensor pattern resembles steam." in en
     assert "Estimated source" not in en  # particulates are not triangulated
     ro = (await _brief(client, inc["id"], lang="ro"))["text"]
@@ -208,7 +209,8 @@ async def test_the_llm_writes_the_brief(client, ollama):
     fake = ollama()
     incident_id = await _incident(client)
     out = await _brief(client, incident_id, "dispecer", "en")
-    assert (out["text"], out["source"], out["model"], out["node"]) == (ANSWER, "llm", MODEL, "hub")
+    # the hub answers an English request: the place names in the LLM text are shown in English
+    assert (out["text"], out["source"], out["model"], out["node"]) == (english(ANSWER), "llm", MODEL, "hub")
 
     [chat] = fake.chats
     assert (chat["model"], chat["stream"]) == (MODEL, False)
@@ -345,7 +347,7 @@ async def test_the_ai_node_writes_the_brief(client, monkeypatch):
     monkeypatch.setattr(cluster, "call_peer", call_peer)
     out = await _brief(client, incident_id, "dispecer", "en")
     assert (out["text"], out["source"], out["model"], out["node"]) == (
-        "Gas leak in Ap. 12.", "llm", MODEL, "ai")
+        "Gas leak in Apt. 12.", "llm", MODEL, "ai")
     [(path, payload, timeout)] = sent
     assert (path, payload["lang"], timeout) == ("/internal/ai/brief", "en", offload.BRIEF_TIMEOUT_S)
     assert payload["facts"]["hazard"] == "combustible_gas"  # tokens on the wire; the writer words them
@@ -362,4 +364,4 @@ async def test_a_dead_ai_node_gives_this_nodes_brief(client, monkeypatch):
     monkeypatch.setattr(cluster, "call_peer", refused)
     out = await _brief(client, incident_id, lang="en")
     assert (out["source"], out["model"], out["node"]) == ("template", None, "hub")
-    assert out["text"].startswith("Gas leak in Bucătărie (Ap. 12) since ")
+    assert out["text"].startswith("Gas leak in Kitchen (Apt. 12) since ")

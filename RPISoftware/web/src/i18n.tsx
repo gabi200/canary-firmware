@@ -6,8 +6,9 @@
  * - The active language also drives the API client's `Accept-Language` header (`getLang()`),
  *   so backend-generated analysis text comes back in the same language.
  *
- * Data from the building itself (zone labels, resident names, route steps) and machine ids
- * are never translated.
+ * Data from the building itself (resident names, machine ids) is never translated. Known
+ * Romanian room, floor and flat names ("Bucătărie", "Etaj 3", "Ap. 12") arrive in English
+ * from the hub when the language is English (backend app/place_names.py).
  */
 import {
   Fragment,

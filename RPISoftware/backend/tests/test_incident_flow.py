@@ -123,7 +123,7 @@ async def test_incident_roster_shows_named_residents_and_status(client):
                                 headers=await _hdr(client, "mihai"))).json()
     ana = next(e for e in roster2["entries"] if e["display_name"] == "Ana Popescu")
     assert ana["status"] == "safe_outside"
-    assert ana["unit_label"] == "Ap. 12"
+    assert ana["unit_label"] == "Apt. 12"
     assert roster2["safe"] == 1
     assert roster2["awaiting"] == roster2["total"] - 1
 

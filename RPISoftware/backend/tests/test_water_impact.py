@@ -67,7 +67,7 @@ async def test_endpoint_lists_units_below_and_on_riser(client, tmp_path, monkeyp
     monkeypatch.setattr(settings, "water_topology_file", str(path))
     body = (await _impact(client, await _leak(client))).json()
     assert body["applicable"] and body["topology"] == "configured"
-    assert [(u["unit_id"], u["label"]) for u in body["leaking_units"]] == [("unit_0312", "Ap. 12")]
+    assert [(u["unit_id"], u["label"]) for u in body["leaking_units"]] == [("unit_0312", "Apt. 12")]
     assert [(u["unit_id"], u["reason"], u["hops"]) for u in body["affected"]] == [
         ("unit_0212", "below", 1), ("unit_0112", "below", 2), ("unit_0412", "riser", None)]
 

@@ -3,6 +3,8 @@
 REST: clients send `Accept-Language`; a value starting with `ro` selects Romanian,
 anything else (or none) English (tr). Stored notifications use each recipient's own
 preference (user_prefs, default Romanian; translate). WebSocket events stay English.
+Room, floor and flat names are building data, stored in Romanian; English JSON responses
+and English messages carry them in English (app/place_names.py).
 The English source strings are the keys; templated strings are looked up by their
 `str.format` template and formatted after translation, so whole sentences are
 translated, never fragments. Text without a translation passes through unchanged.
@@ -12,8 +14,10 @@ from __future__ import annotations
 
 from contextvars import ContextVar
 
-from starlette.datastructures import Headers
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from app import place_names
 
 _lang: ContextVar[str] = ContextVar("canary_lang", default="en")
 LANGUAGES = ("ro", "en")
@@ -200,6 +204,8 @@ def language(accept_language: str | None) -> str:
 def translate(lang: str, text: str, **values: object) -> str:
     """`text` in `lang` (ro | en), then formatted with `values`."""
     template = RO.get(text, text) if lang == "ro" else text
+    if values and lang == "en":  # "Smoke in Bucătărie" -> "Smoke in Kitchen"
+        values = {k: place_names.english(v) if isinstance(v, str) else v for k, v in values.items()}
     return template.format(**values) if values else template
 
 
@@ -223,8 +229,37 @@ class LanguageMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        token = _lang.set(language(Headers(scope=scope).get("accept-language")))
+        lang = language(Headers(scope=scope).get("accept-language"))
+        token = _lang.set(lang)
         try:
-            await self.app(scope, receive, send)
+            await self.app(scope, receive, _english_places(send) if lang == "en" else send)
         finally:
             _lang.reset(token)
+
+
+def _english_places(send: Send) -> Send:
+    """`send` with the place names of a JSON response in English (place_names.english).
+    The JSON body is held until it is complete; other responses pass straight through."""
+    start: Message | None = None
+    chunks: list[bytes] = []
+
+    async def wrapped(message: Message) -> None:
+        nonlocal start
+        if message["type"] == "http.response.start":
+            headers = Headers(raw=message.get("headers", []))
+            is_json = headers.get("content-type", "").startswith("application/json")
+            if is_json and "content-encoding" not in headers:
+                start = message
+                return
+        elif message["type"] == "http.response.body" and start is not None:
+            chunks.append(message.get("body", b""))
+            if message.get("more_body"):
+                return
+            body = place_names.english(b"".join(chunks).decode("utf-8")).encode("utf-8")
+            MutableHeaders(scope=start)["content-length"] = str(len(body))
+            await send(start)
+            await send({"type": "http.response.body", "body": body})
+            return
+        await send(message)
+
+    return wrapped

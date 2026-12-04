@@ -59,7 +59,7 @@ async def test_only_admins_and_managers_and_only_their_buildings(client):
     assert all(set(u) == USER_KEYS for u in users)
     by_name = {u["username"]: u for u in users}
     assert {"ana", "ioana", "radu", "elena", "mihai"} <= set(by_name) and "vlad" not in by_name
-    assert by_name["ana"]["units"] == [{"unit_id": "unit_0312", "unit_label": "Ap. 12"},
+    assert by_name["ana"]["units"] == [{"unit_id": "unit_0312", "unit_label": "Apt. 12"},
                                           {"unit_id": "unit_live", "unit_label": "Live"}]
     assert by_name["ana"]["active"] is True
     assert {u["username"] for u in (await client.get("/api/v1/admin/users", headers=mara)).json()} == {"mara", "vlad"}
@@ -83,7 +83,7 @@ async def test_create_users_with_validation_and_role_limits(client):
     assert resp.status_code == 201, resp.text
     dan = resp.json()
     assert (dan["username"], dan["display_name"], dan["phone"], dan["active"], dan["units"]) == (
-        "dan.p", "Dan P", "+40722123456", True, [{"unit_id": "unit_0313", "unit_label": "Ap. 13"}])
+        "dan.p", "Dan P", "+40722123456", True, [{"unit_id": "unit_0313", "unit_label": "Apt. 13"}])
     assert (await client.post("/api/v1/auth/token", json={"username": "dan.p"})).status_code == 200
 
     base = {"username": "eva", "display_name": "Eva", "role": "resident"}
@@ -149,22 +149,22 @@ async def test_floors_units_and_zones(client):
     b = "/api/v1/admin/buildings/bld_007"
 
     assert (await client.get(f"{b}/floors", headers=mihai)).json() == [
-        {"floor_id": "flr_03", "label": "Etaj 3", "level": 3}]
+        {"floor_id": "flr_03", "label": "Floor 3", "level": 3}]
     floor = (await client.post(f"{b}/floors", json={"label": "Etaj 4", "level": 4}, headers=mihai)).json()
-    assert (floor["label"], floor["level"]) == ("Etaj 4", 4)
+    assert (floor["label"], floor["level"]) == ("Floor 4", 4)
 
     units = {u["unit_id"]: u for u in (await client.get(f"{b}/units", headers=mihai)).json()}
-    assert units["unit_0312"] == {"unit_id": "unit_0312", "label": "Ap. 12", "floor_id": "flr_03",
-                                  "floor_label": "Etaj 3", "kind": "residential", "residents": 2}
+    assert units["unit_0312"] == {"unit_id": "unit_0312", "label": "Apt. 12", "floor_id": "flr_03",
+                                  "floor_label": "Floor 3", "kind": "residential", "residents": 2}
     resp = await client.post(f"{b}/units", json={"label": "Ap. 15", "floor_id": floor["floor_id"],
                                                  "kind": "residential"}, headers=mihai)
-    assert resp.status_code == 201 and resp.json()["residents"] == 0 and resp.json()["floor_label"] == "Etaj 4"
+    assert resp.status_code == 201 and resp.json()["residents"] == 0 and resp.json()["floor_label"] == "Floor 4"
     unit = resp.json()
     for body, code in (({"label": "X", "floor_id": "flr_b1", "kind": "common"}, 404),
                        ({"label": "X", "floor_id": "flr_03", "kind": "attic"}, 422)):
         assert (await client.post(f"{b}/units", json=body, headers=mihai)).status_code == code, body
     resp = await client.patch(f"/api/v1/admin/units/{unit['unit_id']}", json={"label": "Ap. 15A"}, headers=mihai)
-    assert resp.json()["label"] == "Ap. 15A"
+    assert resp.json()["label"] == "Apt. 15A"
     assert (await client.patch("/api/v1/admin/units/unit_0312", json={"kind": "common"},
                                headers=mihai)).status_code == 409  # still has residents
     assert (await client.patch("/api/v1/admin/units/unit_b11", json={"label": "Y"},
@@ -172,7 +172,7 @@ async def test_floors_units_and_zones(client):
 
     zones = {z["zone_id"]: z for z in (await client.get(f"{b}/zones", headers=mihai)).json()}
     hallway = zones["zone_hallway"]
-    assert (hallway["unit_label"], hallway["floor_label"], hallway["kind"]) == ("Spații comune", "Etaj 3", "hallway")
+    assert (hallway["unit_label"], hallway["floor_label"], hallway["kind"]) == ("Common areas", "Floor 3", "hallway")
     assert hallway["nodes"] == [{"node_id": "canary", "name": "canary", "kind": "air", "online": True,
                                  "status": "ok"}]
     resp = await client.post(f"{b}/zones", json={"label": "Baie", "kind": "bathroom", "unit_id": unit["unit_id"],
@@ -180,14 +180,14 @@ async def test_floors_units_and_zones(client):
     assert resp.status_code == 201, resp.text
     zone = resp.json()
     assert (zone["floor_id"], zone["floor_label"], zone["unit_label"], zone["nodes"]) == (
-        floor["floor_id"], "Etaj 4", "Ap. 15A", [])
+        floor["floor_id"], "Floor 4", "Apt. 15A", [])
     for body, code in (({"label": "X", "kind": "attic", "unit_id": unit["unit_id"]}, 422),
                        ({"label": "X", "kind": "other", "unit_id": "unit_b11"}, 404)):
         assert (await client.post(f"{b}/zones", json=body, headers=mihai)).status_code == code, body
     resp = await client.patch(f"/api/v1/admin/zones/{zone['zone_id']}",
                               json={"label": "Baie mare", "unit_id": "unit_0312", "pos_y": 3}, headers=mihai)
     assert (resp.json()["label"], resp.json()["unit_id"], resp.json()["floor_id"], resp.json()["pos_y"]) == (
-        "Baie mare", "unit_0312", "flr_03", 3)
+        "Large bathroom", "unit_0312", "flr_03", 3)
 
     assert (await client.delete("/api/v1/admin/zones/zone_kitchen", headers=mihai)).status_code == 409  # devices
     assert (await client.delete("/api/v1/admin/zones/zone_hallway", headers=mihai)).status_code == 409  # a node

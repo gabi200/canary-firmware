@@ -47,15 +47,15 @@ async def test_evacuation_resolves_mixed_waypoints_to_human_readable_values(clie
     route = resp.json()["routes"][0]
     assert route["path"] == ["zone_hallway", "stairwell_main", "exit_front", "ap_main", "exit_rear"]
     assert route["waypoints"] == [
-        {"id": "zone_hallway", "label": "Hol scară", "kind": "hallway", "hint": ""},
+        {"id": "zone_hallway", "label": "Stair hall", "kind": "hallway", "hint": ""},
         {
             "id": "stairwell_main",
-            "label": "Scara principala",
+            "label": "Main staircase",
             "kind": "stairwell",
             "hint": "Coborati pana la parter.",
         },
-        {"id": "exit_front", "label": "Iesirea din fata", "kind": "exit", "hint": ""},
-        {"id": "ap_main", "label": "Punct adunare - parcare fata", "kind": "assembly_point", "hint": ""},
+        {"id": "exit_front", "label": "Front exit", "kind": "exit", "hint": ""},
+        {"id": "ap_main", "label": "Assembly point - front car park", "kind": "assembly_point", "hint": ""},
         {"id": "exit_rear", "label": "Exit rear", "kind": "waypoint", "hint": ""},
     ]
 
@@ -73,7 +73,7 @@ async def test_evacuation_skips_dict_waypoint_without_string_id(client):
     assert resp.status_code == 200, resp.text
     route = resp.json()["routes"][0]
     assert route["path"] == ["zone_hallway"]
-    assert route["waypoints"] == [{"id": "zone_hallway", "label": "Hol scară", "kind": "hallway", "hint": ""}]
+    assert route["waypoints"] == [{"id": "zone_hallway", "label": "Stair hall", "kind": "hallway", "hint": ""}]
 
 
 async def test_evacuation_skips_non_string_non_dict_waypoint(client):
