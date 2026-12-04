@@ -24,6 +24,13 @@ the contract is docs/HARDWARE.md):
   `firmware` with a .bin name, ota.in_progress while it uploads, then a reboot
   into the next patch version. The status documents then carry wifi.ip (1.1.0).
 
+* the air node also carries a simulated accelerometer (`seismic`: PGA in g, graded against
+  0.05 / 0.15 g like the other channels) and a gas shut-off valve (`gas_valve`, command topic
+  <base>/gas-valve/set CLOSE|OPEN). Strong shaking (danger) closes the valve locally with
+  reason "seismic" and the valve stays closed until an OPEN command. --no-seismic leaves both
+  out, like firmware without the accelerometer. The `earthquake` scenario plays a quake:
+  random 0-2 s start offset, 3 s ramp to 0.2 g, 15 s of 0.12-0.25 g shaking, 10 s decay.
+
 --fast runs every firmware timer, heartbeat and scenario step 5x faster
 (uptime_ms included, so it stays consistent).
 
@@ -340,9 +347,12 @@ CO_WARN, CO_DANGER = 50, 100
 GAS_WARN, GAS_DANGER = 1500, 2200
 PM25_WARN, PM25_DANGER = 35, 150
 PM10_WARN, PM10_DANGER = 100, 250
+SEISMIC_WARN, SEISMIC_DANGER = 0.05, 0.15   # PGA in g (hub thresholds.py defaults)
+PGA_QUIET = 0.004                           # background vibration, g
 
 RANK = {"warmup": 0, "ok": 0, "fault": 1, "warning": 2, "danger": 3}  # severityRank()
-HAZARD_LED = {"co": "red", "gas": "orange", "particulate": "magenta"}   # hazardColor()
+HAZARD_LED = {"co": "red", "gas": "orange", "seismic": "white", "particulate": "magenta"}  # hazardColor()
+HAZARD_PRIORITY = ("co", "gas", "seismic", "particulate")
 
 PRESENCE_STILL = {"detected": True, "moving": False, "stationary": True,
                   "moving_distance_cm": 0, "moving_energy": 0,
@@ -410,6 +420,7 @@ class AirNode(Node):
     CLEAR_HOLD_S = 30.0         # ALARM_CLEAR_HOLD_MS
     SILENCE_S = 300.0           # portal default "Alarm silence seconds"
     SELF_TEST_S = 4.0           # SELF_TEST_MS
+    PGA_WINDOW_S = 1.0          # the accelerometer reports the peak over its last interval
 
     def __init__(self, base: str, clock: Clock, args: argparse.Namespace) -> None:
         super().__init__(base, clock, args)
@@ -421,8 +432,17 @@ class AirNode(Node):
         self.pm1_0, self.pm2_5, self.pm10 = 4, 7, 9
         self.temp_c, self.humidity = 22.4, 41.5
         self.presence = dict(PRESENCE_STILL)
+        self.seismic = not getattr(args, "no_seismic", False)   # accelerometer + gas valve fitted
+        self.pga_g = PGA_QUIET
+        self.pga_window: list[tuple[float, float]] = []
+        self.gas_valve, self.gas_valve_reason = "open", "none"  # survives reboots, like a real valve
+        if self.seismic:
+            self.command_topics = ("buzzer/set", "gas-valve/set")
 
     # -- scenario setters
+    def set_pga(self, v: float) -> None:
+        self.pga_g = max(0.0, v)
+
     def set_co(self, v: float) -> None:
         self.co_ppm = int(round(v))
 
@@ -438,8 +458,9 @@ class AirNode(Node):
     # -- AirController
     def boot(self, now: float) -> None:  # RAM state, reset on every boot
         self.boot_at = now
-        self.channels = {name: Channel() for name in ("co", "gas", "particulate")}
-        self.peaks = {"co": 0, "gas": 0, "pm2_5": 0, "pm10": 0}
+        self.channels = {name: Channel() for name in HAZARD_PRIORITY if name != "seismic" or self.seismic}
+        self.peaks = {"co": 0, "gas": 0, "pm2_5": 0, "pm10": 0, "pga": 0.0}
+        self.pga_window = []
         self.alarm_state, self.alarm_hazard = "inactive", "none"
         self.pattern_epoch = now
         self.silence_active, self.silenced_hazard, self.silenced_until = False, "none", 0.0
@@ -449,6 +470,10 @@ class AirNode(Node):
         return now - self.boot_at < self.warmup_s
 
     def observe(self, name: str, now: float) -> str:
+        if name == "seismic":
+            # No warm-up. Graded on the strongest sample of the last second, like an accelerometer
+            # reporting a peak per interval, so the jitter of real shaking cannot restart the trigger hold.
+            return level_for(max(g for _, g in self.pga_window), SEISMIC_WARN, SEISMIC_DANGER)
         if self.warming_up(now):
             return "warmup"
         if name == "co":
@@ -460,8 +485,9 @@ class AirNode(Node):
         return coarse if RANK[coarse] > RANK[fine] else fine
 
     def worst_at(self, level: str) -> str:
-        for hazard in ("co", "gas", "particulate"):  # priority order
-            if self.channels[hazard].state == level:
+        for hazard in HAZARD_PRIORITY:
+            channel = self.channels.get(hazard)
+            if channel is not None and channel.state == level:
                 return hazard
         return "none"
 
@@ -477,9 +503,16 @@ class AirNode(Node):
             self.peaks["gas"] = max(self.peaks["gas"], self.gas_adc)
             self.peaks["pm2_5"] = max(self.peaks["pm2_5"], self.pm2_5)
             self.peaks["pm10"] = max(self.peaks["pm10"], self.pm10)
+        if self.seismic:
+            self.pga_window = [(t, g) for t, g in self.pga_window if t > now - self.PGA_WINDOW_S]
+            self.pga_window.append((now, self.pga_g))
+            self.peaks["pga"] = max(self.peaks["pga"], self.pga_g)
         changed = False
         for name, channel in self.channels.items():
-            changed = channel.apply(self.observe(name, now), now) or changed
+            moved = channel.apply(self.observe(name, now), now)
+            changed = moved or changed
+            if moved and name == "seismic" and channel.state == "danger":  # local shut-off, no hub needed
+                self.gas_valve, self.gas_valve_reason = "closed", "seismic"
         danger, warning = self.worst_at("danger"), self.worst_at("warning")
         if danger != "none" and self.self_test_running:  # a real hazard outranks a test
             self.self_test_running, changed = False, True
@@ -539,6 +572,10 @@ class AirNode(Node):
                 return "TEST", False, "self_test_busy"
             self.self_test_running, self.self_test_started = True, now
             return "TEST", True, "self_test"
+        if self.seismic and suffix == "gas-valve/set" and cmd in ("CLOSE", "OPEN"):
+            self.gas_valve = "closed" if cmd == "CLOSE" else "open"
+            self.gas_valve_reason = "command"
+            return cmd, True, self.gas_valve
         return "UNKNOWN", False, "invalid_command"
 
     def status(self, now: float) -> dict:  # air_sensor/StatusJson.cpp, same key order
@@ -564,6 +601,7 @@ class AirNode(Node):
                         "humidity_percent": tenths(self.humidity + random.uniform(-0.3, 0.3)),
                         "valid": True, "age_ms": age(999)},
             "presence": {**self.presence, "valid": True, "age_ms": age(120)},
+            **self.seismic_status(),
             "alarm": {"state": self.alarm_state, "hazard": self.alarm_hazard,
                       "sounding": self.alarm_state == "sounding",
                       "silence_remaining_seconds": ceil_seconds(silence_ms),
@@ -574,11 +612,26 @@ class AirNode(Node):
             "ota": {"in_progress": self.ota_active},
         }
 
+    def seismic_status(self) -> dict:
+        if not self.seismic:
+            return {}
+        pga = round(max(0.0, self.pga_g + random.uniform(-0.001, 0.001)), 4)
+        return {"seismic": {"pga_g": pga, "peak_pga_g": round(max(self.peaks["pga"], pga), 4),
+                            "state": self.channels["seismic"].state, "warn_g": SEISMIC_WARN,
+                            "danger_g": SEISMIC_DANGER, "valid": True},
+                "gas_valve": {"state": self.gas_valve, "reason": self.gas_valve_reason}}
+
+    def seismic_summary(self) -> str:
+        if not self.seismic:
+            return ""
+        return f" | pga {self.pga_g:.3f}g {self.channels['seismic'].state} gas valve {self.gas_valve}"
+
     def summary(self, now: float) -> str:
         ch = self.channels
         text = (f"co {self.co_ppm}ppm {ch['co'].state} | gas {self.gas_adc} {ch['gas'].state}"
                 f" | pm2.5 {self.pm2_5} pm10 {self.pm10} {ch['particulate'].state}"
                 f" | presence {'yes' if self.presence['detected'] else 'no'}"
+                f"{self.seismic_summary()}"
                 f" | alarm {self.alarm_state}/{self.alarm_hazard} led {self.led_color(now)}")
         if self.warming_up(now):
             text += f" | warm-up {ceil_seconds(self.warmup_s * 1000 - self.uptime_ms(now))}s left"
@@ -708,6 +761,7 @@ class Sim:
         self.air = AirNode(args.air_base, self.clock, args)
         self.water = WaterNode(args.water_base, self.clock, args)
         self.nodes: list[Node] = [self.air, self.water]
+        self.quake_delay: float | None = None  # the earthquake scenario's start offset, for the tests
         if getattr(args, "ota_port", 0):
             for offset, node in enumerate(self.nodes):
                 node.serve_ota(args.ota_bind, args.ota_port + offset, args.ota_ip or local_ip(args.ota_bind),
@@ -848,6 +902,23 @@ def run_leak(sim: Sim, clear_latch: bool = False) -> Scenario:
         sim.say(f"leak: clear it like a technician: mosquitto_pub ... -t '{water.topic('valve/set')}' -m OPEN")
 
 
+def run_earthquake(sim: Sim) -> Scenario:
+    air = sim.air
+    sim.quake_delay = random.uniform(0.0, 2.0)  # rooms feel the wave a moment apart
+    yield from sim.wait(sim.quake_delay)
+    sim.say("earthquake: PGA 0.004 -> 0.2 g in 3 s, strong shaking (0.12-0.25 g) for 15 s: seismic "
+            "danger after the 3 s hold -> alarm sounding, hazard seismic, LED white, gas valve closed locally")
+    yield from sim.ramp(air.set_pga, PGA_QUIET, 0.2, 3)
+    end = sim.clock.now() + 15
+    while sim.clock.now() < end:
+        air.set_pga(random.uniform(0.12, 0.25))
+        yield
+    sim.say("earthquake: shaking dies down over 10 s; the alarm clears after the 30 s hold, "
+            "the gas valve stays closed until an OPEN command")
+    yield from sim.ramp(air.set_pga, 0.2, PGA_QUIET, 10)
+    yield from sim.wait(AirNode.CLEAR_HOLD_S + AirNode.heartbeat_s)
+
+
 def run_presence(sim: Sim) -> Scenario:
     air = sim.air
     steps = (("room empty", PRESENCE_EMPTY), ("someone walks in (moving target)", PRESENCE_MOVING),
@@ -894,7 +965,7 @@ def run_all(sim: Sim) -> Scenario:
 
 SCENARIOS: dict[str, Callable[[Sim], Scenario]] = {
     "normal": run_normal, "co": run_co, "gas": run_gas, "smoke": run_smoke, "leak": run_leak,
-    "presence": run_presence, "offline": run_offline, "reboot": run_reboot, "all": run_all,
+    "earthquake": run_earthquake, "presence": run_presence, "offline": run_offline, "reboot": run_reboot, "all": run_all,
 }
 
 
@@ -932,6 +1003,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
                "  gas       MQ5 ADC ramps through warning into danger and back\n"
                "  smoke     PM2.5/PM10 ramp through warning into danger and back\n"
                "  leak      water wet -> alarm sounding, valve closed, latched; then dry but latched\n"
+               "  earthquake  PGA ramps to strong shaking: seismic alarm, gas valve closes (latched)\n"
                "  presence  radar presence toggles (empty / moving / stationary)\n"
                "  offline   the air node drops off the broker (will 'offline') and comes back\n"
                "  reboot    both nodes restart (uptime_ms resets)\n"
@@ -952,6 +1024,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
                    help="air node MQTT base topic (default canary, the firmware default)")
     p.add_argument("--water-base", type=valid_base, default="water-sensor",
                    help="water node MQTT base topic (default water-sensor, the firmware default)")
+    p.add_argument("--no-seismic", action="store_true",
+                   help="air node without accelerometer and gas valve: no seismic/gas_valve in the status")
     p.add_argument("--fast", action="store_true",
                    help="run firmware timers, heartbeats (air 3 s, water 12 s) and scenarios 5x faster")
     p.add_argument("--warmup", type=float, default=20.0,
