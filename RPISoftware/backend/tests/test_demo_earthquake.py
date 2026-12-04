@@ -168,6 +168,17 @@ async def test_director_falls_back_when_broker_down(client, monkeypatch):
     assert len(await _seismic_incidents()) == 1
 
 
+async def test_script_mode_without_valves_records_no_shutoff(client, mqtt):
+    hdr = await _demo(client)
+    assert (await _run(client, hdr)).json()["mode"] == "script"
+    await seismic.drain()
+    incs = await _seismic_incidents()
+    async with SessionLocal() as s:
+        events = (await s.scalars(select(IncidentEvent).where(
+            IncidentEvent.incident_id == incs[0].id, IncidentEvent.reason == "gas_shutoff_requested"))).all()
+    assert events == []
+
+
 async def test_director_twice_one_incident(client, mqtt):
     hdr = await _demo(client)
     await _air("demo-air-kitchen", gas_valve=GAS_VALVE_SECTION)

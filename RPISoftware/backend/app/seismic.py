@@ -46,7 +46,8 @@ def should_shutoff(incident: Incident, from_state: IncidentState, to_state: Inci
 
 
 async def shutoff(session: AsyncSession, incident_id: str) -> dict:
-    """CLOSE every online open gas valve of the incident's building and record one incident event.
+    """CLOSE every online open gas valve of the incident's building and record one incident event
+    (none when the building has no open valve to close).
     Commits `session`, so never pass the incident's own. A failing node is logged and the next one
     still gets its command. Never raises."""
     result: dict = {"node_ids": [], "skipped": []}
@@ -73,7 +74,7 @@ async def shutoff(session: AsyncSession, incident_id: str) -> dict:
                 log.exception("gas shutoff failed for node %s", node_id)
                 await session.rollback()
         incident = await session.get(Incident, incident_id)
-        if incident is not None:
+        if incident is not None and (result["node_ids"] or result["skipped"]):  # nothing targeted: no event
             session.add(IncidentEvent(
                 incident_id=incident_id, from_state=incident.state, to_state=incident.state,
                 reason="gas_shutoff_requested", actor=ACTOR, payload=result,

@@ -9,7 +9,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from app import seismic
+from app import commands, seismic
 from app.db import SessionLocal
 from app.enums import EdgeState, SensorType
 from app.incidents.service import IncidentService
@@ -100,6 +100,28 @@ async def test_shutoff_skips_offline_and_closed(client, mqtt):
     await _quake()
     await seismic.drain()
     assert [t for t, *_ in mqtt.published] == ["va/gas-valve/set"]
+
+
+async def test_no_event_when_no_valve_was_targeted(client, mqtt):
+    await _air("plain")
+    inc_id = await _quake()
+    await seismic.drain()
+    assert mqtt.published == []
+    assert await _events(inc_id) == []
+
+
+async def test_event_records_a_skipped_valve(client, mqtt, monkeypatch):
+    await _air("va", gas_valve=OPEN)
+
+    async def too_soon(session, node_id):
+        return True
+
+    monkeypatch.setattr(commands, "too_soon", too_soon)
+    inc_id = await _quake()
+    await seismic.drain()
+    assert mqtt.published == []
+    events = await _events(inc_id)
+    assert [e.payload for e in events] == [{"node_ids": [], "skipped": ["va"]}]
 
 
 async def test_no_second_shutoff_on_escalation_to_evacuation(client, mqtt):

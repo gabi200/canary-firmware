@@ -213,7 +213,7 @@ Enforced in `backend/app/detection/thresholds.py` and `backend/app/incidents/ser
   (`gas_valve.reason: seismic`). When a seismic incident first enters `alarm`, the hub sends `CLOSE` to
   every online node of that building whose latest status shows `gas_valve.state: open` (actor `system`,
   3 s rate limit, nodes skipped for it are logged) and records an incident event `gas_shutoff_requested`
-  with `{"node_ids": [...], "skipped": [...]}`. Nodes with no `gas_valve` are never commanded, so real
+  with `{"node_ids": [...], "skipped": [...]}` (no event when both are empty). Nodes with no `gas_valve` are never commanded, so real
   nodes receive nothing today.
 - **Reopening gas is restricted.** Air `OPEN` and `CLOSE` are staff only (residents 403). If the node has
   no `gas_valve` the command returns 409 `node has no gas valve`. `OPEN` for a node outside the demo building
