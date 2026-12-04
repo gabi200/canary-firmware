@@ -293,7 +293,8 @@ def _seismic(obj: object, fresh: bool) -> Indicator:
     key = "seismic"
     if not fresh or not isinstance(obj, dict) or obj.get("valid", True) is not True:
         return _no_data(key)
-    level = {"ok": OK, "warning": ATTENTION, "danger": DANGER}.get(obj.get("state"))
+    state = obj.get("state")
+    level = {"ok": OK, "warning": ATTENTION, "danger": DANGER}.get(state) if isinstance(state, str) else None
     pga = finite_number(obj.get("pga_g"))
     if level is None or pga is None:
         return _no_data(key)

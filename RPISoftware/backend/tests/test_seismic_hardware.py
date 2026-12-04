@@ -86,12 +86,17 @@ async def test_seismic_danger_opens_incident_path(client):
 @pytest.mark.parametrize("seismic", [
     "x",
     {**SEISMIC_SECTION, "pga_g": "high"},
+    {**SEISMIC_SECTION, "state": []},
 ])
 async def test_malformed_seismic_dropped(client, seismic):
     await publish("canary", air_doc(seismic=seismic))
     async with SessionLocal() as s:
         readings = (await s.scalars(select(SensorReading).where(SensorReading.device_id == "canary:seismic"))).all()
+        node = await s.get(Node, "canary")
     assert readings == []
+    analysis = _analysis(node.last_status)  # must not raise
+    shaking = _indicator(analysis, "seismic")
+    assert shaking is None or shaking.level == "unknown"
 
 
 def test_gas_valve_state():
@@ -103,7 +108,13 @@ def test_gas_valve_state():
 
 async def test_malformed_gas_valve_no_exception(client):
     await publish("canary", air_doc(gas_valve={"state": "banana"}))
+    async with SessionLocal() as s:
+        node = await s.get(Node, "canary")
+    assert _indicator(_analysis(node.last_status), "gas_valve").level == "unknown"
     await publish("canary", air_doc(uptime_ms=615000, gas_valve=3))
+    async with SessionLocal() as s:
+        node = await s.get(Node, "canary")
+    assert _indicator(_analysis(node.last_status), "gas_valve") is None
 
 
 def test_indicators():
