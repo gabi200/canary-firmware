@@ -17,6 +17,9 @@ void main() {
     expect(hazardSign('particulate'), SafetySign.w001);
     expect(hazardAdviceSigns('combustible_gas'),
         [SafetySign.p020, SafetySign.p031, SafetySign.p003]);
+    expect(hazardSign('seismic'), SafetySign.w001);
+    expect(hazardAdviceSigns('seismic'),
+        [SafetySign.p020, SafetySign.p003, SafetySign.e002]);
     expect(hazardAdviceSigns('unknown'), [SafetySign.p020]);
   });
 }

@@ -9,6 +9,7 @@ import '../models/evacuation.dart';
 import '../models/history.dart';
 import '../models/hub_mode.dart';
 import '../models/household.dart';
+import '../models/gas_supply.dart';
 import '../models/incident.dart';
 import '../models/me.dart';
 import '../models/node_command.dart';
@@ -238,6 +239,16 @@ class ApiClient {
       return Accounting.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       throw _wrap(e, 'Could not load accounting');
+    }
+  }
+
+  /// Gas-valve state of an incident's building (residents of it can read this).
+  Future<GasSupply> gasSupply(String incidentId) async {
+    try {
+      final res = await _dio.get('/api/v1/incidents/$incidentId/gas-supply');
+      return GasSupply.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _wrap(e, 'Could not load gas supply');
     }
   }
 

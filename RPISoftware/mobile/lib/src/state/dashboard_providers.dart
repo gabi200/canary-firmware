@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/dashboard.dart';
+import '../models/gas_supply.dart';
 import '../models/zone_info.dart';
 import '../services/storage.dart';
 import 'providers.dart';
@@ -10,6 +13,14 @@ final accountingProvider =
     FutureProvider.autoDispose.family<Accounting, String>((ref, incidentId) {
   ref.watch(languageCodeProvider); // refetch on a language switch
   return ref.watch(apiClientProvider).accounting(incidentId);
+});
+
+/// Gas-valve state for an incident, refetched every 10 s while watched.
+final gasSupplyProvider =
+    FutureProvider.autoDispose.family<GasSupply, String>((ref, incidentId) {
+  final timer = Timer(const Duration(seconds: 10), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return ref.watch(apiClientProvider).gasSupply(incidentId);
 });
 
 /// Named resident roster + live check-in status for an incident.

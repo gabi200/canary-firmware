@@ -42,6 +42,7 @@ extension AppLocalizationsLabels on AppLocalizations {
         'co' => hazardCarbonMonoxide,
         'water_leak' => hazardWaterLeak,
         'particulate' => hazardSmoke,
+        'seismic' => hazardSeismic,
         _ => hazardType,
       };
 
@@ -156,6 +157,7 @@ extension AppLocalizationsLabels on AppLocalizations {
           body: switch (incident.hazardType) {
             'water_leak' => notifAlarmBodyWaterLeak,
             'particulate' => notifAlarmBodySmoke,
+            'seismic' => notifAlarmBodySeismic,
             _ => notifAlarmBody(hazard),
           },
         ),

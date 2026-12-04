@@ -7,5 +7,6 @@ String hazardDont(AppLocalizations l10n, String hazardType) => switch (hazardTyp
       'co' => l10n.dontCo,
       'particulate' => l10n.dontSmoke,
       'water_leak' => l10n.dontWaterLeak,
+      'seismic' => l10n.dontSeismic,
       _ => l10n.dontDefault,
     };

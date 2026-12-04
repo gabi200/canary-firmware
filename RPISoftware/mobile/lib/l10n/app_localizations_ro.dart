@@ -138,6 +138,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get hazardWaterLeak => 'Scurgere de apă';
 
   @override
+  String get hazardSeismic => 'Cutremur';
+
+  @override
   String get hazardSmoke => 'Fum / particule';
 
   @override
@@ -366,6 +369,17 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu atinge aparatele electrice sau întrerupătoarele de lângă apă.';
 
   @override
+  String get dontSeismic =>
+      'Nu folosiți liftul, flacăra deschisă sau întrerupătoarele până nu sunt verificate gazul și avariile.';
+
+  @override
+  String get doSeismic =>
+      'Aplecați-vă, adăpostiți-vă și țineți-vă bine. Stați departe de ferestre. După ce se oprește, ieșiți pe scări dacă există avarii.';
+
+  @override
+  String get gasClosedBanner => 'Gazul a fost oprit ca măsură de precauție';
+
+  @override
   String get dontDefault => 'Nu folosi liftul.';
 
   @override
@@ -568,6 +582,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get notifAlarmBodySmoke =>
       'Fum sau particule în concentrație mare. Verifică dacă e fum sau foc și aerisește dacă poți face asta în siguranță. Dacă e un incendiu, ieși și sună la 112.';
+
+  @override
+  String get notifAlarmBodySeismic =>
+      'Seism detectat în toată clădirea. Aplecați-vă, adăpostiți-vă și țineți-vă bine. După ce se oprește, folosiți scările, nu liftul, și ieșiți dacă există avarii. Gazul poate fi oprit ca măsură de precauție.';
 
   @override
   String notifEvacuateTitle(String hazard) {
