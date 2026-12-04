@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 import json
 
 import pytest
 from sqlalchemy import select
 
-from app import commands, seismic
+from app import commands, demo_ack, seismic
+from app.api import demo_director
 from app.db import SessionLocal
 from app.ingestion import broker, hardware
+from app.ingestion import mqtt as mqtt_consumer
 from app.ingestion.hardware import handle_hardware_message
 from app.models import Incident, IncidentEvent, Node
 from tests.conftest import auth_token
@@ -18,6 +21,7 @@ from tests.hardware_docs import GAS_VALVE_SECTION, SEISMIC_SECTION, air_doc
 
 BLD = "bld_007"
 CONTROL = "canary/demo-sim/control"
+ACK = "canary/demo-sim/control/ack"
 CLOSED = {"state": "closed", "reason": "seismic"}
 
 
@@ -85,9 +89,31 @@ async def test_director_script_mode(client):
         "dev_seismic_boiler", "dev_seismic_hallway", "dev_seismic_kitchen"]
 
 
-async def test_director_simulator_mode(client, mqtt):
+def _ack_control(monkeypatch, mqtt, reply) -> None:
+    """Answer every earthquake control message the way the simulator does: `reply(body)` gives the
+    raw ack (None: no answer), delivered through the MQTT consumer's dispatch."""
+    publish = mqtt.publish
+
+    async def answering(topic, payload, *, qos=0, retain=False):
+        await publish(topic, payload, qos=qos, retain=retain)
+        if topic == CONTROL:
+            raw = reply(json.loads(payload))
+            if raw is not None:
+                asyncio.get_running_loop().create_task(mqtt_consumer.dispatch(ACK, raw))
+
+    monkeypatch.setattr(mqtt, "publish", answering)
+
+
+@pytest.fixture
+def short_ack(monkeypatch):
+    monkeypatch.setattr(demo_director, "ACK_TIMEOUT_S", 0.1)
+
+
+async def test_director_simulator_mode(client, mqtt, monkeypatch):
     hdr = await _demo(client)
     await _air("demo-air-kitchen", seismic=SEISMIC_SECTION)
+    _ack_control(monkeypatch, mqtt, lambda body: json.dumps(
+        {"request_id": body["request_id"], "ok": True, "scenario": "earthquake", "rooms": "all"}).encode())
     r = await _run(client, hdr)
     assert r.json() == {"ok": True, "scenario_id": "earthquake", "mode": "simulator"}
     sent = [p for p in mqtt.published if p[0] == CONTROL]
@@ -97,6 +123,39 @@ async def test_director_simulator_mode(client, mqtt):
     assert (qos, retain) == (1, False)
     assert body["scenario"] == "earthquake" and body["rooms"] == "all" and body["request_id"]
     assert await _seismic_incidents() == []
+    assert demo_ack._waiters == {}
+
+
+async def test_director_without_ack_falls_back_to_script(client, mqtt, short_ack):
+    hdr = await _demo(client)
+    await _air("demo-air-kitchen", seismic=SEISMIC_SECTION)
+    r = await _run(client, hdr)
+    assert r.json() == {"ok": True, "scenario_id": "earthquake", "mode": "script"}
+    assert len([p for p in mqtt.published if p[0] == CONTROL]) == 1, "the simulator was asked first"
+    assert len(await _seismic_incidents()) == 1
+    assert demo_ack._waiters == {}
+
+
+@pytest.mark.parametrize("reply", [
+    lambda body: b"not json",
+    lambda body: b"[1]",
+    lambda body: b"\xff\xfe",
+    lambda body: json.dumps({"request_id": "someone-else", "ok": True}).encode(),
+    lambda body: json.dumps({"request_id": body["request_id"], "ok": False, "error": "no air node"}).encode(),
+    lambda body: json.dumps({"request_id": [body["request_id"]], "ok": True}).encode(),
+])
+async def test_director_ignores_bad_or_refused_acks(client, mqtt, monkeypatch, short_ack, reply):
+    hdr = await _demo(client)
+    await _air("demo-air-kitchen", seismic=SEISMIC_SECTION)
+    _ack_control(monkeypatch, mqtt, reply)
+    r = await _run(client, hdr)
+    assert r.json()["mode"] == "script"
+
+
+async def test_stray_ack_is_ignored():
+    await mqtt_consumer.dispatch(ACK, json.dumps({"request_id": "nobody", "ok": True}).encode())
+    demo_ack.handle_ack(b"{")
+    assert demo_ack._waiters == {}
 
 
 async def test_director_falls_back_when_broker_down(client, monkeypatch):

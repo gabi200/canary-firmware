@@ -192,12 +192,13 @@ node has an accelerometer yet, and only the simulated demo air nodes have a gas 
   `list` shows each room's valve. `--no-seismic` makes the simulator imitate today's firmware (no seismic
   channel, no valve).
 
-**Simulator mode and script mode.** The hub picks simulator mode when an online demo air node in the Demo
+**Simulator mode and script mode.** The hub tries simulator mode when an online demo air node in the Demo
 building reports a `seismic` object (the `demo-sim` service does; it runs with `--mqtt-control`). It publishes
-the scenario on `canary/demo-sim/control` (QoS 1) and the Director answers `mode: "simulator"` at once. The
-simulator also acks on `canary/demo-sim/control/ack`, which is informational only; the hub does not wait for it.
-Shaking, the incident, each node's local valve close and the hub's backup `CLOSE` all happen through the normal
-pipeline. With no such node, or with the broker down, the hub falls back to **script mode**: scripted
+the scenario on `canary/demo-sim/control` (QoS 1) with a `request_id` and waits up to 2 s for the simulator's
+ack on `canary/demo-sim/control/ack` with the same `request_id` and `"ok": true`; then the Director answers
+`mode: "simulator"`. Shaking, the incident, each node's local valve close and the hub's backup `CLOSE` all
+happen through the normal pipeline. With no such node, with the broker down, or with no ack in time (or a
+refused one), the hub falls back to **script mode**: scripted
 readings on the seeded devices `dev_seismic_kitchen`, `dev_seismic_hallway` and `dev_seismic_boiler`, and the
 Director shows "Demo simulator not running: scripted readings, no gas valves". The incident is the same, but the
 gas line reads "No remote gas valves installed".

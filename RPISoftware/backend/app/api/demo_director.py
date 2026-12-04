@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import commands
+from app import commands, demo_ack
 from app.config import settings
 from app.db import get_session
 from app.enums import Role
@@ -34,6 +34,7 @@ log = logging.getLogger("canary.demo")
 
 DEMO_BUILDING = "bld_007"
 CONTROL_TOPIC = "canary/demo-sim/control"
+ACK_TIMEOUT_S = 2.0  # how long the Director waits for the simulator before it plays the script
 DEMO_ACTOR = "system:demo"
 CLOSED_STATES = frozenset({"resolution", "false_alarm", "normal"})
 
@@ -138,11 +139,11 @@ async def _demo_air_nodes(session: AsyncSession) -> list[Node]:
     return [n for n in rows.all() if n.mqtt_base.startswith(settings.demo_base_prefix)]
 
 
-async def _publish_control(scenario: str) -> bool:
+async def _publish_control(scenario: str, request_id: str | None = None) -> bool:
     """Send the simulator a scenario change (QoS 1); False when the broker is not connected."""
     body = {"scenario": scenario, "rooms": "all"}
-    if scenario != "normal":
-        body["request_id"] = token_hex(8)
+    if request_id is not None:
+        body["request_id"] = request_id
     try:
         await broker.publish(CONTROL_TOPIC, json.dumps(body), qos=1, retain=False)
     except broker.BrokerUnavailable:
@@ -305,7 +306,10 @@ async def run_demo_scenario(
         sim_present = any(
             isinstance((n.last_status or {}).get("seismic"), dict) for n in await _demo_air_nodes(session)
         )
-        if sim_present and await _publish_control("earthquake"):
+        request_id = token_hex(8)
+        if sim_present and await demo_ack.send_and_wait(
+            request_id, lambda: _publish_control("earthquake", request_id), ACK_TIMEOUT_S
+        ):
             return {"ok": True, "scenario_id": scenario_id, "mode": "simulator"}
         script = [
             ("dev_seismic_kitchen", "zone_kitchen", "unit_0312", 0.03, "normal", 6),

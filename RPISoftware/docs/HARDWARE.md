@@ -32,7 +32,10 @@ broker needs a unique base topic.**
 
 The hub subscribes to `#` (setting `CANARY_MQTT_SUBSCRIBE`, default `#`) and
 dispatches by topic suffix. Legacy `canary/v1/.../telemetry|event` messages
-(`canary.telemetry.v1`, used by `simulator/simulate.py`) keep working.
+(`canary.telemetry.v1`, used by `simulator/simulate.py`) keep working. The demo
+simulator's acks on `canary/demo-sim/control/ack` go to the Demo Director, which
+waits up to 2 s for one before it plays the earthquake script instead (`docs/DEMO.md`);
+with a narrower `CANARY_MQTT_SUBSCRIBE` the hub subscribes to that topic as well.
 
 The device kind is detected from the status document shape:
 - **air**: object has `co`, `gas` and `particulate` objects.
