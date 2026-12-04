@@ -744,6 +744,35 @@ releases the OTA interlock. Recheck `/api/status` after the reboot.
   sensor-aging tracking.
 - Persisted history, event logs, or peak retention across reboot.
 
+## Planned: accelerometer (earthquake detection)
+
+Not implemented. The hub already understands the `seismic` and `gas_valve` status objects and the
+`gas-valve/set` command ([`RPISoftware/docs/HARDWARE.md`](../RPISoftware/docs/HARDWARE.md)); today only the hub's
+building simulator sends them, so adding this to the firmware needs no hub change. Guidance for whoever builds it:
+
+- **Part.** An ADXL355 (low noise, suited to weak shaking). LIS3DH-class parts are only good for strong shaking and
+  will miss a light event.
+- **Mounting.** Rigid, on a structural wall or the slab, not on a shelf, a pipe or a flexible enclosure. Shaking
+  measured on a loose mount is the mount's, not the building's. Calibrate the mounting offset after installing.
+- **On-device processing.** Compute an STA/LTA trigger and the peak ground acceleration (PGA) on the node, and report
+  only the result.
+- **Status fields.** Add `seismic` (`pga_g`, `peak_pga_g`, `state` = `ok|warning|danger|fault` with no warm-up,
+  `warn_g`, `danger_g`, `valid`) and `gas_valve` (`state` = `open|closed`, `reason` = `none|seismic|command`) to
+  the status document, and `seismic` to `alarm.hazard`. Both objects stay optional so the hub keeps accepting
+  older documents.
+- **Local close on danger.** The node closes its gas valve itself when the seismic state reaches `danger`
+  (`gas_valve.reason: seismic`), without waiting for the hub. The hub's `CLOSE` on `gas-valve/set` is only a backup.
+- **Valve.** Fail-closed: a normally-closed valve, or a certified seismic gas shutoff valve. Do not drive a
+  household gas line with an uncertified actuator.
+- **Reset.** Reopening is a manual, on-site reset after checking for gas smell and damage. The firmware must not
+  accept a remote reopen outside a demo build.
+- **Installer.** The valve goes downstream of the meter and must be fitted by an ANRE-authorised installer.
+- **Thresholds.** The hub's defaults (0.05 g detection, 0.15 g critical, 0.02 g clear) are illustrative, not
+  certified; the node's own `warn_g` / `danger_g` override them.
+- **Future.** Detecting shaking that is already happening is not early warning. A later hub release could subscribe
+  to an official early-warning feed (INFP for Vrancea), and, once real accelerometers exist, replace the
+  device-count corroboration with a time-window vote (for example 3 nodes within 2 s).
+
 ## Hardware verification checklist (perform on the installed system)
 
 This checklist is intentionally not marked as completed by the repository.

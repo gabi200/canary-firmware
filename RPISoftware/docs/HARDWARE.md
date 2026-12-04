@@ -28,7 +28,7 @@ broker needs a unique base topic.**
 | `<base>/availability` | device → hub | yes | `online`; last will `offline` |
 | `<base>/status` | device → hub | yes | status JSON (below); on change + heartbeat (air 15 s, water 60 s) |
 | `<base>/command/result` | device → hub | no | `{"command","accepted":true,"state"}` or `{"command","accepted":false,"error"}`; matched to the hub's command (§4) |
-| `<base>/valve/set`, `<base>/buzzer/set`, `<base>/gas-detector/set` | hub → device | never retain | sent by `POST /nodes/{id}/commands` (QoS 1): air `buzzer/set` `TEST`\|`SILENCE`, `gas-detector/set` `DETECTOR_ON`\|`DETECTOR_OFF`; water `valve/set` `OPEN`\|`CLOSE`, `buzzer/set` `SILENCE` |
+| `<base>/valve/set`, `<base>/buzzer/set`, `<base>/gas-detector/set`, `<base>/gas-valve/set` | hub → device | never retain | sent by `POST /nodes/{id}/commands` (QoS 1): air `buzzer/set` `TEST`\|`SILENCE`, `gas-detector/set` `DETECTOR_ON`\|`DETECTOR_OFF`, `gas-valve/set` `CLOSE`\|`OPEN` (only on nodes whose status has a `gas_valve` object); water `valve/set` `OPEN`\|`CLOSE`, `buzzer/set` `SILENCE` |
 
 The hub subscribes to `#` (setting `CANARY_MQTT_SUBSCRIBE`, default `#`) and
 dispatches by topic suffix. Legacy `canary/v1/.../telemetry|event` messages
@@ -77,6 +77,8 @@ Vocabularies: `sensor.state` = `uninitialized|dry|wet`; `valve.*` = `open|closed
  "presence":{"detected":true,"moving":false,"stationary":true,"moving_distance_cm":0,"moving_energy":0,
              "stationary_distance_cm":142,"stationary_energy":61,"detection_distance_cm":142,"valid":true,"age_ms":120},
  "gas_detector":{"alarm":false},
+ "seismic":{"pga_g":0.004,"peak_pga_g":0.011,"state":"ok","warn_g":0.05,"danger_g":0.15,"valid":true},
+ "gas_valve":{"state":"open","reason":"none"},
  "alarm":{"state":"inactive","hazard":"none","sounding":false,"silence_remaining_seconds":0,
           "self_test":false,"led_color":"green","led_on":true},
  "wifi":{"connected":true,"rssi":-61},
@@ -85,7 +87,7 @@ Vocabularies: `sensor.state` = `uninitialized|dry|wet`; `valve.*` = `open|closed
 ```
 
 Vocabularies: channel `state` (`co`, `gas`, `particulate`) = `warmup|ok|warning|danger|fault`;
-`alarm.state` = `inactive|warning|sounding|silenced`; `alarm.hazard` = `none|co|gas|particulate`;
+`alarm.state` = `inactive|warning|sounding|silenced`; `alarm.hazard` = `none|co|gas|particulate` (`seismic` planned);
 `alarm.led_color` = `off|green|blue|cyan|magenta|orange|red|white`.
 `gas.adc` is a raw, uncalibrated MQ5 ADC count (0–4095), **not ppm**.
 `gas_detector.alarm` is the external household gas detector's relay contact:
@@ -96,6 +98,15 @@ default disabled, while stored configurations without it keep enabled behavior. 
 of `alarm.*`, which covers the device's own sensors only. Documents carry no wall-clock time: the hub timestamps on
 receipt. The air node syncs SNTP (from the MQTT host first) only to shorten
 warm-up after a power cut under 30 s; see `air_sensor/README.md`.
+
+**Planned, optional objects `seismic` and `gas_valve`** (no firmware sends them yet; only the simulator
+does). Both are optional and an older document without them keeps working:
+- `seismic.state` = `ok|warning|danger|fault` (no warm-up). `pga_g` is the peak ground acceleration over the
+  last reporting interval, `peak_pga_g` the peak since boot, in g. `warn_g` / `danger_g` are the node's own
+  thresholds. `fault` or `valid:false` produce no reading.
+- `gas_valve.state` = `open|closed`; `gas_valve.reason` = `none|seismic|command`.
+- A node without `seismic` has no seismic Device row, and one without `gas_valve` never receives a gas-valve command.
+- Malformed `seismic` or `gas_valve` objects are dropped without affecting the rest of the document.
 
 Firmware 1.1.0 (both devices) adds `wifi.ip`, the device's IPv4 address, while
 Wi-Fi is connected (`"wifi":{"connected":true,"rssi":-58,"ip":"192.168.1.40"}`).
@@ -121,8 +132,13 @@ auto-registered on its first status document.
 | air | `gas` | `combustible_gas` | `gas.adc` | `adc` |
 | air | `particulate` | `particulate` (new) | `particulate.pm2_5` | `ug/m3` |
 | air | `gas_detector` | `combustible_gas` | 1 if `gas_detector.alarm` else 0 | `bool` |
+| air | `seismic` | `seismic` | `seismic.pga_g` | `g` |
 | air | `presence` | `radar_presence` (new, occupancy) | 1 if `presence.detected` else 0 | `persons_est` |
 | water | `leak` | `water_leak` | 1 if `sensor.state == "wet"` else 0 | `bool` |
+
+The `seismic` Device row is created only once the node first reports a `seismic` object (as with
+`gas_detector`). Default thresholds when the node sends none or insane ones: detection 0.05 g, critical
+0.15 g, clear 0.02 g (illustrative, not certified).
 
 New vocabulary: `SensorType.particulate` (hazard; `HazardType.particulate`,
 label **"Smoke / particulates"**, not auto-evacuating) and
@@ -180,6 +196,26 @@ Enforced in `backend/app/detection/thresholds.py` and `backend/app/incidents/ser
 - **Resident messages for water leaks and smoke do not say "evacuate"**: leak → avoid the
   area, the valve has shut the water off; smoke → check for fire, leave and call 112 if
   there is one.
+- **Earthquake (`seismic`) is the one hazard where a single node never alarms.** A single node over
+  its detection level, even critical or with edge state `alarm`, gives `verification` with reason
+  `seismic_single_node`. Two or more distinct nodes over detection give `alarm` (`seismic_corroborated`),
+  or `escalation` when the incident's peak PGA (`Incident.peak_value`, on the incident API) is at least
+  the critical threshold; the external notification then carries earthquake wording. Repeated readings
+  from the same node never count as corroboration.
+- **A seismic incident latches once it has reached `alarm`.** Low readings no longer close it; only a
+  manager's `resolve` or `dismiss` does. Before `alarm` it clears normally (3 clearing readings from the
+  reporting node, closed as a false alarm), so one bump cannot linger and join a later bump.
+- **Seismic never auto-evacuates.** The manager orders evacuation by hand.
+- **Gas shutoff.** The node closes its own valve locally when `seismic.state` reaches `danger`
+  (`gas_valve.reason: seismic`). When a seismic incident first enters `alarm`, the hub sends `CLOSE` to
+  every online node of that building whose latest status shows `gas_valve.state: open` (actor `system`,
+  3 s rate limit, nodes skipped for it are logged) and records an incident event `gas_shutoff_requested`
+  with `{"node_ids": [...], "skipped": [...]}`. Nodes with no `gas_valve` are never commanded, so real
+  nodes receive nothing today.
+- **Reopening gas is restricted.** Air `OPEN` and `CLOSE` are staff only (residents 403). If the node has
+  no `gas_valve` the command returns 409 `node has no gas valve`. `OPEN` for a node outside the demo building
+  returns 403 `Reopening gas requires an on-site check and reset`. Real hardware must use a manual on-site
+  reset. A demo incident never mirrors gas commands to the real nodes.
 - One open incident per hazard type per building: a second node reporting the same
   hazard joins the open incident (and corroborates it).
 
@@ -203,13 +239,16 @@ Node, zone and building `status` is one of `ok|attention|danger`.
 `trend` is `rising|falling|stable|null`; `detail` is optional (`null`).
 
 Indicator keys, in this order:
-- **air**: `air_quality`, `co`, `gas`, `comfort`, `occupancy`, `health`
+- **air**: `air_quality`, `co`, `gas`, `comfort`, `occupancy`, `health`; plus `seismic` and `gas_valve`
+  only when the document carries those objects
 - **water**: `leak`, `valve`, `health`
 
 | key | values (level) |
 | --- | --- |
 | `air_quality` | `Good`, `Moderate` (ok) · `Unhealthy for sensitive groups`, `Unhealthy` (attention) · `Very unhealthy`, `Hazardous` (danger); a device `particulate.state` of `warning`/`danger` above the AQI's own level shows `Particulate warning` (attention) / `Particulate alarm` (danger); `Sensor fault` (attention), `No data` (unknown). `detail` = `AQI <n>` from the worse of PM2.5/PM10 (EPA breakpoints, instant reading). |
 | `co`, `gas` | `Safe` (ok) · `Elevated` (attention) · `Dangerous` (danger) · `Warming up` (unknown) · `Sensor fault` (attention) · `No data` (unknown, invalid/stale) |
+| `seismic` | the PGA as `0.004 g` (the one measurement allowed in an indicator value); level from the device's own grading: `ok` → ok, `warning` → attention, `danger` → danger; `No data` (unknown) for stale, `valid:false`, `fault` or a missing value |
+| `gas_valve` | `Open` (ok) · `Closed` (attention) · `Unknown` (unknown); keeps the last known position while stale/offline |
 | `comfort` | `Comfortable`, `Too cold`, `Too warm`, `Too dry`, `Too humid` or a `, `-joined combination; attention only at extremes (T < 16 or > 30 °C, RH > 70 %); `No data` (unknown) |
 | `occupancy` | `Occupied` / `Empty` (ok) · `Unknown` (unknown) |
 | `leak` | `No leak` (ok) · `Leak detected` (danger) · `Leak cleared — inspect` (attention, dry but latched) · `Sensor not ready` (unknown) |
@@ -222,8 +261,8 @@ PM2.5 (2024): 0–9.0→0–50, 9.1–35.4→51–100, 35.5–55.4→101–150, 
 PM10: 0–54→0–50, 55–154→51–100, 155–254→101–150, 255–354→151–200, 355–424→201–300, 425–604→301–500.
 
 **Analysis payloads never contain raw measurements** (no ppm, ADC, µg/m³,
-°C, %RH, RSSI, distances). The only number allowed is the AQI in `detail`
-and time remaining in `health.detail`.
+°C, %RH, RSSI, distances). The only numbers allowed are the AQI in `detail`,
+the time remaining in `health.detail` and the shaking level in the `seismic` value.
 
 ## 4. REST API (prefix `/api/v1`, bearer JWT)
 
@@ -260,6 +299,7 @@ and time remaining in `health.detail`.
 | POST | `/incidents/{id}/care-checkin` body `{"care_profile_id": str, "status": "safe_outside"\|"safe_inside"\|"needs_help"}` | resident (owner, own building) | `{"ok": true}`; 404 unknown/other building/not the owner's, 409 incident not open; WS `care_checkin` |
 | GET | `/incidents/{id}/roster` | hoa_manager, dispatcher_external, system_admin | adds `priority: PriorityPersonOut[]` + `priority_awaiting` (open incidents only, else `[]`/`0`) |
 | GET | `/incidents/{id}/accounting` | hoa_manager, dispatcher_external, system_admin | adds `priority_awaiting` (a count only) |
+| GET | `/incidents/{id}/gas-supply` | any incident reader | `{"incident_id", "applicable", "state": "closed"\|"partly_closed"\|"open"\|"no_valves", "nodes": [{"node_id", "zone_id", "label", "state", "reason"}]}` from each node's latest `gas_valve`; `applicable` is true only for seismic incidents |
 | GET | `/incidents/{id}/escalations` | hoa_manager, dispatcher_external, system_admin | `[{"event_id", "state", "attempts", "last_status": int\|null, "last_error": str\|null, "delivered": bool, "ts"}]` — webhook events, oldest first |
 | GET | `/incidents/{id}/triangulation/history` | hoa_manager, dispatcher_external, system_admin | `{"incident_id", "snapshots": [{"ts", "source_zone_id", "source_x", "source_y", "confidence", "method", "n_contributors", "airflow_applied", "contributors": [{"device_id", "zone_id", "value", "weight"}]}]}` — every distinct estimate, oldest first, ≤ 500 (evenly thinned, first and last kept); pruned after `CANARY_RETENTION_DAYS` |
 | GET | `/buildings/{id}/zones` | any authenticated (resident: own building) | `ZoneOut[]`, now also `unit_label` and `floor_label` (e.g. `Ap. 12`, `Etaj 3`) |
@@ -347,10 +387,12 @@ ones become `expired` (audit `escalation_expired`). Body (`canary.escalation.v1`
               "opened_ts": "…Z", "primary_zone_id": "zone_kitchen", "primary_zone_label": "Bucătărie",
               "est_source_zone_id": "zone_kitchen", "est_source_zone_label": "Bucătărie",
               "triangulation_confidence": 0.7, "signature_verdict": "gas_leak"},
+ "seismic": null,
  "accounting": {"occupancy_total": 3.0, "accounted": 1, "unaccounted": 2, "needs_help": 0, "priority_awaiting": 1},
  "priority": [{"unit_label": "Ap. 12", "floor_label": "Etaj 3", "needs": ["wheelchair"], "status": "unknown"}]}
 ```
-`signature_verdict` (latest hazard-signature label) and the zone labels are `null` when unknown; `priority`
+`seismic` is `null` except for earthquake incidents, where it is `{"peak_pga_g", "nodes", "zones", "gas_supply"}`
+(an additive field; the schema name is unchanged). `signature_verdict` (latest hazard-signature label) and the zone labels are `null` when unknown; `priority`
 is `[]` once the incident is no longer open (e.g. on `resolution`).
 
 Timestamps (`*_ts`, `ts`) are timezone-aware UTC with a `Z` suffix
@@ -397,13 +439,13 @@ For residents `zones`, `nodes_total`, `nodes_online` and, with no open incident,
 {"node_id": "canary", "minutes": 60, "fields": ["co.ppm", "particulate.pm2_5"],
  "points": [{"ts": "2026-09-23T11:00:15Z", "values": {"co.ppm": 3, "particulate.pm2_5": 7}}]}
 ```
-`minutes` 1–10080 (default 60), at most 20 fields. Fields are dotted paths into the raw document;
+`minutes` 1–10080 (default 60), at most 20 fields. Air history fields include `seismic.pga_g` (residents also get `seismic.warn_g` / `seismic.danger_g`). Fields are dotted paths into the raw document;
 booleans become 0/1, missing → `null`. A measurement is `null` (a gap, never a stale value) when its
 channel is untrustworthy in that document: `state` `warmup`/`fault`/`uninitialized`, `valid: false` or
 `initialized: false`; thresholds (`warn_*`, `danger_*`, `*_threshold`) and the flags themselves stay readable.
 Points ascending, ≤ 360: a window with up to 360 snapshots returns them as they are; a longer one is split
 into 360 equal time buckets, one point per non-empty bucket with `ts` = its newest sample. Bucket value:
-**MAX** for `co.*`, `gas.*`, `particulate.*`, `sensor.adc`, `sensor.*_threshold`, `leak_latched`,
+**MAX** for `co.*`, `gas.*`, `particulate.*`, `seismic.*`, `sensor.adc`, `sensor.*_threshold`, `leak_latched`,
 `presence.detected` (short spikes survive); **MEAN** rounded to 0.1 for any other number (e.g. `climate.*`,
 `wifi.rssi`); the newest value for text. Nulls are ignored; an all-null bucket is `null`.
 Default fields — air: `co.ppm`, `gas.adc`, `particulate.pm1_0`,

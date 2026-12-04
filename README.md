@@ -28,6 +28,9 @@ mobile app. It does not publish commands yet. Setup starts at
 [`RPISoftware/RUNME.md`](RPISoftware/RUNME.md); the firmware ↔ hub contract is
 [`RPISoftware/docs/HARDWARE.md`](RPISoftware/docs/HARDWARE.md).
 
+The hub also simulates earthquake detection and a precautionary gas shutoff (Demo mode, simulated
+nodes only); no node has an accelerometer or gas valve yet, so hardware is pending.
+
 Run the per-project checks from the repository root:
 
 ```sh
