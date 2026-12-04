@@ -35,6 +35,7 @@ from app.api.motion import router as motion_router
 from app.api.mode import router as mode_router
 from app.api.qa import router as qa_router
 from app.api.zone_normal import router as zone_normal_router
+from app.api.gas_supply import router as gas_supply_router
 from app.api.water_impact import router as water_impact_router
 from app.api.scenario import router as scenario_router
 from app.api.software import router as software_router
@@ -190,6 +191,7 @@ app.include_router(cluster_router)
 app.include_router(motion_router)
 app.include_router(zone_normal_router)
 app.include_router(water_impact_router)
+app.include_router(gas_supply_router)
 app.include_router(scenario_router)
 app.include_router(software_router)
 app.include_router(mode_router)

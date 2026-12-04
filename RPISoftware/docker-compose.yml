@@ -303,7 +303,7 @@ services:
     command: ["--config", "rooms.demo.json"]
 
   # Always-on demo nodes for the hub's demo mode: every base is prefixed "demo-" (the backend files
-  # those nodes under the Demo building), every room plays "normal" and no console is read.
+  # those nodes under the Demo building), every room plays "normal", no console is read and the hub's Demo Director can start scenarios over MQTT (--mqtt-control).
   # Add "demo" to COMPOSE_PROFILES on one Pi only; never together with building-sim (same rooms).
   demo-sim:
     build: ./simulator
@@ -320,7 +320,7 @@ services:
       HUB_URL: http://backend:8000
       BASE_PREFIX: demo-
     entrypoint: ["python", "building_sim.py"]
-    command: ["--config", "rooms.demo.json", "--no-console", "--scenario", "normal"]
+    command: ["--config", "rooms.demo.json", "--no-console", "--scenario", "normal", "--mqtt-control"]
 
   # Legacy canary.telemetry.v1 simulator (sensors of the seeded demo building).
   #   docker compose --profile sim run --rm simulator --scenario gas_leak

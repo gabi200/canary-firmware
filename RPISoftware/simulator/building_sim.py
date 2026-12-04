@@ -27,6 +27,19 @@ A room is its zone id (zone_kitchen), the id without "zone_" (kitchen, bath_12)
 or its label, with the flat when several flats have it (Hol, "baie 12", "bucatarie ap 13");
 case and diacritics do not matter.
 
+    baie 12 cutremur       earthquake in that room (toate cutremur: every room, each 0-2 s apart)
+    baie 12 gaz-inchide    close the gas valve (gaz-deschide opens it); strong shaking closes it by itself
+
+Earthquake: the air node's accelerometer reads up to 0.25 g, the seismic channel goes to danger,
+the alarm sounds (hazard seismic) and the node closes its gas valve, which stays closed until an
+OPEN command. --no-seismic simulates air nodes without accelerometer and valve.
+
+Control topic: with --mqtt-control the process subscribes to canary/demo-sim/control (QoS 1), where
+the hub's Demo Director publishes {"scenario": "earthquake", "rooms": "all", "request_id": "..."}
+(or {"scenario": "normal", "rooms": "all"} to reset). Only the scenarios of hw_sim.SCENARIOS and a
+room the console accepts ("all" or one room) are taken; anything else is ignored or refused. The
+answer goes to canary/demo-sim/control/ack as {"request_id", "ok", ...}.
+
 Examples:
     python building_sim.py --config rooms.small.json
     python building_sim.py --config rooms.demo.json --fast --scenario kitchen=gas --scenario bath_12=leak
@@ -67,12 +80,13 @@ ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 SCENARIO_ALIASES = {
     "normala": "normal", "gaz": "gas", "monoxid": "co", "fum": "smoke", "scurgere": "leak",
     "inundatie": "leak", "apa": "leak", "prezenta": "presence", "deconectat": "offline",
-    "repornire": "reboot", "restart": "reboot", "toate": "all",
+    "repornire": "reboot", "restart": "reboot", "toate": "all", "cutremur": "earthquake",
+    "seism": "earthquake",
 }
 # The nodes a scenario drives; a room without them cannot play it.
 SCENARIO_NEEDS: dict[str, set[str]] = {
     "normal": set(), "co": {"air"}, "gas": {"air"}, "smoke": {"air"}, "leak": {"water"},
-    "presence": {"air"}, "offline": {"air"}, "reboot": set(), "all": {"air", "water"},
+    "earthquake": {"air"}, "presence": {"air"}, "offline": {"air"}, "reboot": set(), "all": {"air", "water"},
 }
 # Firmware commands the console sends, the way the hub does: (node kind, topic suffix, payload).
 ACTIONS: dict[str, tuple[tuple[str, str, str], ...]] = {
@@ -80,15 +94,23 @@ ACTIONS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "silence": (("air", "buzzer/set", "SILENCE"), ("water", "buzzer/set", "SILENCE")),
     "open": (("water", "valve/set", "OPEN"),),
     "close": (("water", "valve/set", "CLOSE"),),
+    "gas-close": (("air", "gas-valve/set", "CLOSE"),),
+    "gas-open": (("air", "gas-valve/set", "OPEN"),),
 }
-ACTION_ALIASES = {"liniste": "silence", "deschide": "open", "inchide": "close"}
+# Keys are norm()alised words: the console turns "gaz-inchide" into "gaz inchide".
+ACTION_ALIASES = {"liniste": "silence", "deschide": "open", "inchide": "close",
+                  "gaz inchide": "gas-close", "gaz deschide": "gas-open",
+                  "gas close": "gas-close", "gas open": "gas-open"}
 EVERY_ROOM = {"all", "toate", "*"}
+CONTROL_TOPIC = "canary/demo-sim/control"   # the hub's Demo Director publishes here (QoS 1)
+CONTROL_ACK_TOPIC = CONTROL_TOPIC + "/ack"
 
 HELP = """\
 one command per line; <room> = zone id (kitchen, bath_12) or label + flat (bucatarie 12, baie 13, hol):
   <room> <scenario>   normal | gaz/gas | co | fum/smoke | scurgere/leak | prezenta/presence
-                      | offline | repornire/reboot | toate/all
+                      | cutremur/earthquake | offline | repornire/reboot | toate/all
   <room> <command>    test | liniste/silence | deschide/open | inchide/close (valve),
+                      | gaz-inchide/gas-close | gaz-deschide/gas-open (gas valve),
                       sent to the node like the hub sends them
   toate <scenario>    every room that has the node(s) the scenario needs (also: all, *)
   list                rooms, scenarios, alarm and valve states
@@ -586,6 +608,7 @@ def reset_environment(sim: Sim) -> None:
     air.set_gas(640)
     air.set_smoke(0.0)
     air.presence = dict(hw_sim.PRESENCE_STILL)
+    air.set_pga(hw_sim.PGA_QUIET)
     water.set_adc(312)
 
 
@@ -634,6 +657,8 @@ class RoomSim(Sim):
     def play(self, name: str) -> str:
         """Switch to a scenario now (no warm-up wait)."""
         reset_environment(self)
+        if name == "normal":
+            self.air.reset_seismic(self.clock.now())
         if self.started:
             for node in self.nodes:  # a scenario cut short (offline, reboot) may have left one off
                 if node.client is None:
@@ -663,7 +688,8 @@ class RoomSim(Sim):
             air = self.air
             alarm = air.alarm_state + (f"/{air.alarm_hazard}" if air.alarm_hazard != "none" else "")
             parts.append(f"air {alarm if air.connected else 'offline'}"
-                         f"{' (warm-up)' if air.warming_up(now) else ''}")
+                         f"{' (warm-up)' if air.warming_up(now) else ''}"
+                         f"{f', gas {air.gas_valve}' if air.seismic else ''}")
         if self.water in self.nodes:
             water = self.water
             parts.append(f"water {water.sensor_state}{' latched' if water.leak_latched else ''}, "
@@ -728,6 +754,27 @@ class Building:
                          f"{', '.join(s.room.short for s in skipped)}")
         return True, "\n".join(lines)
 
+    def handle_control(self, payload: bytes) -> dict | None:
+        """One message of the control topic: play a scenario in the named rooms. Returns the ack
+        document, or None when the message is not ours to answer (not a JSON object)."""
+        try:
+            data = json.loads(payload)
+        except ValueError:
+            return None
+        if not isinstance(data, dict):
+            return None
+        request_id = data.get("request_id")
+        ack: dict = {"request_id": request_id if isinstance(request_id, str) and len(request_id) <= 64 else None}
+        scenario, rooms = data.get("scenario"), data.get("rooms", "all")
+        if not isinstance(scenario, str) or scenario not in hw_sim.SCENARIOS:
+            return {**ack, "ok": False, "error": "unknown scenario"}
+        if not isinstance(rooms, str):
+            return {**ack, "ok": False, "error": "rooms must be \"all\" or a room"}
+        ok, text = self.command(rooms, scenario)
+        ack = {**ack, "ok": ok, "scenario": scenario, "rooms": rooms}
+        ack["message" if ok else "error"] = text
+        return ack
+
     def _act(self, sims: list[RoomSim], action: str) -> tuple[bool, str]:
         sent, problems = 0, []
         for sim in sims:
@@ -790,6 +837,29 @@ def read_console(building: Building) -> None:
                 print(answer, flush=True)
         if building.stop_event.is_set():
             return
+
+
+def start_control(building: Building, args: argparse.Namespace) -> mqtt.Client:
+    """Subscribe to the Demo Director's control topic (one client, the nodes' credentials)."""
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"building-sim-control-{random.getrandbits(24):06x}",
+                         protocol=mqtt.MQTTv311, clean_session=True)
+    if args.username:
+        client.username_pw_set(args.username, args.password)
+    client.reconnect_delay_set(min_delay=1, max_delay=30)
+    client.on_connect = lambda c, userdata, flags, reason_code, properties: (
+        None if reason_code.is_failure else c.subscribe(CONTROL_TOPIC, qos=1))
+    client.on_message = lambda c, userdata, message: on_control_message(building, c, message.payload)
+    client.connect_async(args.host, args.port, keepalive=30)
+    client.loop_start()
+    return client
+
+
+def on_control_message(building: Building, client: mqtt.Client, payload: bytes) -> None:
+    with building.lock:
+        ack = building.handle_control(payload)
+    if ack is not None:
+        log("building", f"control {payload[:80]!r} -> {ack}")
+        client.publish(CONTROL_ACK_TOPIC, json.dumps(ack, separators=(",", ":")), qos=1, retain=False)
 
 
 def serve_control(building: Building, port: int) -> ThreadingHTTPServer:
@@ -874,6 +944,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--control-port", type=int, default=0, metavar="PORT",
                    help="also take commands over HTTP on 127.0.0.1:PORT (GET /rooms, "
                         "POST /rooms/<room>/scenario?name=gas); default off")
+    p.add_argument("--mqtt-control", action="store_true",
+                   help=f"take scenario changes from the hub's Demo Director on {CONTROL_TOPIC} (acks on /ack)")
+    p.add_argument("--no-seismic", action="store_true",
+                   help="air nodes without accelerometer and gas valve: no seismic/gas_valve in the status")
     p.add_argument("--force", action="store_true",
                    help="start even if a base topic is already online on the broker (another simulator?)")
     p.add_argument("-v", "--verbose", action="store_true", help="also log every heartbeat")
@@ -926,11 +1000,15 @@ def main(argv: list[str] | None = None) -> int:
             log("building", "error: no room left to simulate")
             return 1
     building = Building(rooms, args)
+    control = None
     try:
         if args.control_port:
             serve_control(building, args.control_port)
             log("building", f"HTTP control on http://127.0.0.1:{args.control_port}/rooms")
         building.start()
+        if args.mqtt_control:
+            control = start_control(building, args)
+            log("building", f"MQTT control on {CONTROL_TOPIC} (acks on {CONTROL_ACK_TOPIC})")
         if hub is not None:
             threading.Thread(target=place_nodes, args=(hub, cfg.building_id, rooms, building.stop_event),
                              daemon=True).start()
@@ -951,6 +1029,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except KeyboardInterrupt:
         pass
+    if control is not None:
+        control.disconnect()
+        control.loop_stop()
     building.stop()
     return 0
 

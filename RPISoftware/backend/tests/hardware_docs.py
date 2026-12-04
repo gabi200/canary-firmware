@@ -45,6 +45,13 @@ AIR_SAMPLE = {
     "ota": {"in_progress": False},
 }
 
+# optional air-node sections (not in the HARDWARE.md sample): pass as air_doc(seismic=SEISMIC_SECTION)
+SEISMIC_SECTION = {
+    "pga_g": 0.004, "peak_pga_g": 0.006, "state": "ok", "warn_g": 0.05, "danger_g": 0.15,
+    "valid": True, "age_ms": 100,
+}
+GAS_VALVE_SECTION = {"state": "open", "reason": "none"}
+
 
 def _build(sample: dict, uptime_ms: int | None, sections: dict) -> dict:
     doc = copy.deepcopy(sample)

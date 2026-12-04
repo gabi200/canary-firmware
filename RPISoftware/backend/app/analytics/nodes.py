@@ -26,7 +26,7 @@ from app.analytics.environment import (
     summarize_building,
     utc,
 )
-from app.enums import NODE_CHANNELS, OPEN_INCIDENT_STATES, NodeKind
+from app.enums import NODE_CHANNELS, OPEN_INCIDENT_STATES, OPTIONAL_AIR_CHANNELS, NodeKind
 from app.models import Device, Incident, Node, NodeInbox, NodeStatus, SensorReading, Unit, Zone
 from app.notify.service import incident_title
 from app.realtime.ws import manager
@@ -46,6 +46,7 @@ DEFAULT_HISTORY_FIELDS = {
         "climate.temperature_c",
         "climate.humidity_percent",
         "presence.detected",
+        "seismic.pga_g",
     ],
     "water": ["sensor.adc", "leak_latched"],
 }
@@ -56,12 +57,13 @@ RESIDENT_HISTORY_FIELDS = {
     "air": [f for f in DEFAULT_HISTORY_FIELDS["air"] if not f.startswith("presence.")] + [
         "co.warn_ppm", "co.danger_ppm", "gas.warn_adc", "gas.danger_adc", "particulate.warn_pm2_5",
         "particulate.danger_pm2_5", "particulate.warn_pm10", "particulate.danger_pm10",
+        "seismic.warn_g", "seismic.danger_g",
     ],
     "water": DEFAULT_HISTORY_FIELDS["water"] + ["sensor.wet_threshold", "sensor.dry_threshold"],
 }
 # Bucket aggregation: hazard / level fields keep the MAX so short spikes survive; any other
 # number is the MEAN (0.1); text keeps the newest value.
-_MAX_PREFIXES = ("co.", "gas.", "particulate.")
+_MAX_PREFIXES = ("co.", "gas.", "particulate.", "seismic.")
 _MAX_FIELDS = frozenset({"sensor.adc", "sensor.wet_threshold", "sensor.dry_threshold", "leak_latched",
                          "presence.detected"})
 # A channel's measurements are null while it is warming up, faulty, invalid or uninitialized;
@@ -74,9 +76,16 @@ _FIELD_RE = re.compile(r"[A-Za-z0-9_]{1,32}(\.[A-Za-z0-9_]{1,32}){0,3}")
 _TREND_CHANNELS = {"co": "co.ppm", "gas": "gas.adc", "particulate": "particulate.pm2_5"}
 
 
-def device_ids(node_id: str, kind: str) -> list[str]:
-    """Ids of the logical Device rows a node owns."""
-    return [f"{node_id}:{channel}" for channel, _ in NODE_CHANNELS[NodeKind(kind)]]
+def device_ids(node_id: str, kind: str, status: object = None) -> list[str]:
+    """Ids of the logical Device rows a node can own. Given its status document, optional
+    channels (seismic) the document does not carry are left out; without it they are listed,
+    so deleting or moving a node also reaches a seismic Device that appeared later."""
+    return [
+        f"{node_id}:{channel}"
+        for channel, _ in NODE_CHANNELS[NodeKind(kind)]
+        if status is None or channel not in OPTIONAL_AIR_CHANNELS
+        or (isinstance(status, dict) and isinstance(status.get(channel), dict))
+    ]
 
 
 def analyze(node: Node, now: datetime, history: dict | None = None) -> NodeAnalysis:

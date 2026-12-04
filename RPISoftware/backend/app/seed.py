@@ -33,6 +33,12 @@ BUILDING_ID = "bld_007"
 
 TECH_ID = "usr_tech"
 
+SEISMIC_DEVICES = [
+    ("dev_seismic_kitchen", "zone_kitchen", "unit_0312", SensorType.seismic),
+    ("dev_seismic_hallway", "zone_hallway", "common", SensorType.seismic),
+    ("dev_seismic_boiler", "zone_boiler", "common", SensorType.seismic),
+]
+
 
 async def seed(session: AsyncSession) -> None:
     if await session.get(Building, BUILDING_ID) is not None:
@@ -73,6 +79,7 @@ async def seed(session: AsyncSession) -> None:
         ("dev_gas_boiler", "zone_boiler", "common", SensorType.combustible_gas),
         ("dev_presence_unit", "zone_hallway", "common", SensorType.wifi_presence),
         ("dev_presence_bedroom", "zone_bedroom", "unit_0312", SensorType.wifi_presence),
+        *SEISMIC_DEVICES,
     ]
     for dev_id, zone_id, unit_id, st in devices:
         session.add(
@@ -197,6 +204,15 @@ async def ensure_live_building(session: AsyncSession) -> None:
     await session.commit()
 
 
+async def ensure_seismic_devices(session: AsyncSession) -> None:
+    """Idempotent: demo hubs seeded before the seismic channel get its three demo devices."""
+    for dev_id, zone_id, unit_id, st in SEISMIC_DEVICES:
+        if await session.get(Device, dev_id) is None:
+            session.add(Device(id=dev_id, building_id=BUILDING_ID, floor_id="flr_03", unit_id=unit_id,
+                               zone_id=zone_id, sensor_type=st.value, fw_version="1.4.2"))
+    await session.commit()
+
+
 async def seed_if_empty() -> None:
     async with SessionLocal() as session:
         existing = await session.scalar(select(Building.id).limit(1))
@@ -207,3 +223,5 @@ async def seed_if_empty() -> None:
             session.add(User(id=TECH_ID, username="tehnician", display_name="Tehnician Canary",
                              role=Role.technician.value))
             await session.commit()
+        if await session.get(Building, BUILDING_ID) is not None:
+            await ensure_seismic_devices(session)

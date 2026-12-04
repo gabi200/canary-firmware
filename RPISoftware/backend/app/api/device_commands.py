@@ -12,8 +12,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import commands
+from app.analytics.environment import gas_valve_state
 from app.api.scope import managed_buildings, manages
 from app.db import get_session
+from app.config import settings
 from app.enums import NODE_COMMANDS, Role
 from app.ingestion import broker
 from app.models import DeviceCommand, Node, ResidentUnit, Zone
@@ -64,6 +66,13 @@ async def send_command(
         if not isinstance(detector, dict) or not isinstance(detector.get("enabled"), bool):
             raise HTTPException(status.HTTP_409_CONFLICT,
                                 "node firmware does not support gas detector configuration; update firmware first")
+    if node.kind == "air" and req.command in ("OPEN", "CLOSE"):
+        if principal.role not in (Role.system_admin, Role.hoa_manager, Role.technician):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "insufficient role")
+        if gas_valve_state((node.last_status or {}).get("gas_valve")) is None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "node has no gas valve")
+        if req.command == "OPEN" and node.building_id != settings.demo_building_id:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Reopening gas requires an on-site check and reset")
     if not node.online:
         raise HTTPException(status.HTTP_409_CONFLICT, "node is offline")
     if await commands.too_soon(session, node.id):

@@ -308,6 +308,12 @@ abstract class AppLocalizations {
   /// **'Water leak'**
   String get hazardWaterLeak;
 
+  /// No description provided for @hazardSeismic.
+  ///
+  /// In en, this message translates to:
+  /// **'Earthquake'**
+  String get hazardSeismic;
+
   /// No description provided for @hazardSmoke.
   ///
   /// In en, this message translates to:
@@ -536,6 +542,18 @@ abstract class AppLocalizations {
   /// **'Water valve'**
   String get indicatorValve;
 
+  /// No description provided for @indicatorSeismic.
+  ///
+  /// In en, this message translates to:
+  /// **'Shaking'**
+  String get indicatorSeismic;
+
+  /// No description provided for @indicatorGasValve.
+  ///
+  /// In en, this message translates to:
+  /// **'Gas valve'**
+  String get indicatorGasValve;
+
   /// No description provided for @trendRising.
   ///
   /// In en, this message translates to:
@@ -649,6 +667,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Don\'t touch electrical devices or switches near water.'**
   String get dontWaterLeak;
+
+  /// No description provided for @dontSeismic.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t use the lift, open flames or electrical switches until gas and damage are checked.'**
+  String get dontSeismic;
+
+  /// No description provided for @doSeismic.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop, cover and hold on. Stay away from windows. When the shaking stops, take the stairs out if there is damage.'**
+  String get doSeismic;
+
+  /// No description provided for @gasClosedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Gas supply closed as a precaution'**
+  String get gasClosedBanner;
 
   /// No description provided for @dontDefault.
   ///
@@ -1009,6 +1045,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Smoke or heavy particulates detected. Check for smoke or fire and ventilate if safe. If there is a fire, leave and call 112.'**
   String get notifAlarmBodySmoke;
+
+  /// No description provided for @notifAlarmBodySeismic.
+  ///
+  /// In en, this message translates to:
+  /// **'Earthquake shaking detected across the building. Drop, cover and hold on. When the shaking stops, use the stairs, not the lift, and leave if there is damage. Gas may have been shut off as a precaution.'**
+  String get notifAlarmBodySeismic;
 
   /// No description provided for @notifEvacuateTitle.
   ///

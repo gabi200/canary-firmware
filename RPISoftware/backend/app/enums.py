@@ -18,6 +18,7 @@ class SensorType(str, Enum):
     particulate = "particulate"  # PM2.5 from the air node (smoke / particulates)
     wifi_presence = "wifi_presence"
     radar_presence = "radar_presence"  # LD2410 presence from the air node
+    seismic = "seismic"  # peak ground acceleration (g) from the air node's accelerometer
 
 
 class HazardType(str, Enum):
@@ -27,11 +28,18 @@ class HazardType(str, Enum):
     co = "co"
     water_leak = "water_leak"
     particulate = "particulate"
+    seismic = "seismic"
 
 
 # sensor_type values that map to a hazard (presence types are occupancy, never a hazard)
 HAZARD_SENSOR_TYPES: frozenset[SensorType] = frozenset(
-    {SensorType.combustible_gas, SensorType.co, SensorType.water_leak, SensorType.particulate}
+    {
+        SensorType.combustible_gas,
+        SensorType.co,
+        SensorType.water_leak,
+        SensorType.particulate,
+        SensorType.seismic,
+    }
 )
 
 # sensor_type values routed to occupancy estimation
@@ -43,6 +51,13 @@ OCCUPANCY_SENSOR_TYPES: frozenset[SensorType] = frozenset(
 AUTO_EVAC_HAZARDS: frozenset[HazardType] = frozenset(
     {HazardType.combustible_gas, HazardType.co}
 )
+
+# hazards whose incident does not auto-clear when readings settle (an earthquake is over
+# physically, but the building needs a human to confirm it is safe)
+LATCHED_HAZARDS: frozenset[HazardType] = frozenset({HazardType.seismic})
+
+# air-node channels that older firmware may not report; their absence is not a fault
+OPTIONAL_AIR_CHANNELS: frozenset[str] = frozenset({"seismic"})
 
 
 def hazard_for_sensor(sensor_type: SensorType) -> HazardType | None:
@@ -68,6 +83,8 @@ NODE_CHANNELS: dict[NodeKind, tuple[tuple[str, SensorType], ...]] = {
         # external household gas detector's relay contact (1 = alarm or wiring open)
         ("gas_detector", SensorType.combustible_gas),
         ("presence", SensorType.radar_presence),
+        # optional (OPTIONAL_AIR_CHANNELS): only nodes whose status document carries it own the Device
+        ("seismic", SensorType.seismic),
     ),
     NodeKind.water: (("leak", SensorType.water_leak),),
 }
@@ -142,7 +159,8 @@ class ZoneKind(str, Enum):
 # Device commands per node kind -> MQTT topic suffix (firmware: air_sensor / water_sensor README).
 NODE_COMMANDS: dict[str, dict[str, str]] = {
     "air": {"TEST": "buzzer/set", "SILENCE": "buzzer/set",
-            "DETECTOR_ON": "gas-detector/set", "DETECTOR_OFF": "gas-detector/set"},
+            "DETECTOR_ON": "gas-detector/set", "DETECTOR_OFF": "gas-detector/set",
+            "CLOSE": "gas-valve/set", "OPEN": "gas-valve/set"},
     "water": {"OPEN": "valve/set", "CLOSE": "valve/set", "SILENCE": "buzzer/set"},
 }
 

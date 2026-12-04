@@ -6,25 +6,36 @@ updates so Manager, Dispatch, Sensors, and Floor Plan react instantaneously.
 
 from __future__ import annotations
 
+import json
+import logging
 from datetime import datetime, timedelta, timezone
-from secrets import randbits
+from secrets import randbits, token_hex
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import commands, demo_ack
+from app.config import settings
 from app.db import get_session
 from app.enums import Role
+from app.ingestion import broker
+from app.ingestion.hardware import gas_valve_state
 from app.ingestion.pipeline import ingest_telemetry
 from app.mode import building_for, get_mode
-from app.models import Device, Incident, IncidentEvent, OccupancyEstimate, SignatureAssessmentRow
+from app.models import Device, Incident, IncidentEvent, Node, OccupancyEstimate, SignatureAssessmentRow
 from app.realtime.ws import manager
 from app.schemas import Location, TelemetryPayload
 from app.security import Principal, require_roles
 
 router = APIRouter(prefix="/api/v1/demo", tags=["demo"])
 
+log = logging.getLogger("canary.demo")
+
 DEMO_BUILDING = "bld_007"
+CONTROL_TOPIC = "canary/demo-sim/control"
+ACK_TIMEOUT_S = 2.0  # how long the Director waits for the simulator before it plays the script
+DEMO_ACTOR = "system:demo"
 CLOSED_STATES = frozenset({"resolution", "false_alarm", "normal"})
 
 SCENARIOS = [
@@ -59,6 +70,14 @@ SCENARIOS = [
         "summary_en": "Kitchen water probe trips on Floor 3 — activates vertical floor-below impact alerts.",
         "summary_ro": "Sonda de apă din Bucătărie (Etaj 3) se declanșează — activează alertele de impact pe etajele inferioare.",
         "severity": "warning",
+    },
+    {
+        "id": "earthquake",
+        "title_en": "Earthquake (building-wide shaking + gas shutoff)",
+        "title_ro": "Cutremur (seism în toată clădirea + închiderea gazului)",
+        "summary_en": "Shakes every room of the demo building: one building-wide earthquake incident, alerts to phones, the monitoring centre notified and gas shut off on the simulated valves.",
+        "summary_ro": "Scutură toate camerele clădirii demo: un singur incident seismic, alerte pe telefoane, dispeceratul anunțat și gazul oprit pe robinetele simulate.",
+        "severity": "alarm",
     },
     {
         "id": "reset_demo",
@@ -111,6 +130,27 @@ async def _push(
     return result.incident_id
 
 
+async def _demo_air_nodes(session: AsyncSession) -> list[Node]:
+    """Online air nodes of the demo building that belong to the demo simulator."""
+    rows = await session.scalars(
+        select(Node).where(Node.building_id == DEMO_BUILDING, Node.kind == "air", Node.online.is_(True))
+        .order_by(Node.id)
+    )
+    return [n for n in rows.all() if n.mqtt_base.startswith(settings.demo_base_prefix)]
+
+
+async def _publish_control(scenario: str, request_id: str | None = None) -> bool:
+    """Send the simulator a scenario change (QoS 1); False when the broker is not connected."""
+    body = {"scenario": scenario, "rooms": "all"}
+    if request_id is not None:
+        body["request_id"] = request_id
+    try:
+        await broker.publish(CONTROL_TOPIC, json.dumps(body), qos=1, retain=False)
+    except broker.BrokerUnavailable:
+        return False
+    return True
+
+
 @router.post("/scenarios/{scenario_id}")
 async def run_demo_scenario(
     scenario_id: str,
@@ -128,6 +168,9 @@ async def run_demo_scenario(
     seq_base = randbits(57) << 6
 
     if scenario_id == "reset_demo":
+        # Simulator first: its rooms go quiet at once (no seismic clear hold), so no danger
+        # heartbeat arrives after the incidents below are resolved to open a new one.
+        await _publish_control("normal")
         open_incs = (
             await session.scalars(
                 select(Incident).where(
@@ -152,6 +195,15 @@ async def run_demo_scenario(
             d.status = "online"
             d.last_seen_ts = now
         await session.commit()
+        for node in await _demo_air_nodes(session):
+            if gas_valve_state((node.last_status or {}).get("gas_valve")) != "closed":
+                continue
+            if await commands.too_soon(session, node.id):
+                continue
+            try:
+                await commands.send(session, node, "OPEN", DEMO_ACTOR)
+            except broker.BrokerUnavailable:
+                break
         await manager.broadcast(DEMO_BUILDING, {"type": "incident", "action": "demo_reset"})
         return {"ok": True, "scenario_id": scenario_id, "resolved": len(open_incs)}
 
@@ -249,6 +301,31 @@ async def run_demo_scenario(
         await session.commit()
         await manager.broadcast(DEMO_BUILDING, {"type": "incident", "action": scenario_id})
         return {"ok": True, "scenario_id": scenario_id}
+
+    if scenario_id == "earthquake":
+        sim_present = any(
+            isinstance((n.last_status or {}).get("seismic"), dict) for n in await _demo_air_nodes(session)
+        )
+        request_id = token_hex(8)
+        if sim_present and await demo_ack.send_and_wait(
+            request_id, lambda: _publish_control("earthquake", request_id), ACK_TIMEOUT_S
+        ):
+            return {"ok": True, "scenario_id": scenario_id, "mode": "simulator"}
+        script = [
+            ("dev_seismic_kitchen", "zone_kitchen", "unit_0312", 0.03, "normal", 6),
+            ("dev_seismic_kitchen", "zone_kitchen", "unit_0312", 0.08, "warn", 5),
+            ("dev_seismic_kitchen", "zone_kitchen", "unit_0312", 0.22, "alarm", 4),
+            ("dev_seismic_hallway", "zone_hallway", "common", 0.19, "alarm", 3),
+            ("dev_seismic_boiler", "zone_boiler", "common", 0.24, "alarm", 2),
+        ]
+        for i, (device_id, zone_id, unit_id, value, edge, ago) in enumerate(script):
+            await _push(
+                session, device_id=device_id, sensor_type="seismic", zone_id=zone_id, unit_id=unit_id,
+                value=value, units="g", edge_state=edge, ts=now - timedelta(seconds=ago), seq=seq_base + 40 + i,
+            )
+        await session.commit()
+        await manager.broadcast(DEMO_BUILDING, {"type": "incident", "action": scenario_id})
+        return {"ok": True, "scenario_id": scenario_id, "mode": "script"}
 
     if scenario_id == "water_leak_cascade":
         await _push(

@@ -24,6 +24,20 @@ Everything after this section is the design and delivery **plan**. What exists t
 | Device commands | Valve / alarm-test on `cmd` topics | Not sent yet (the firmware's `<base>/valve/set` and `<base>/buzzer/set` exist) |
 | Operations | Kubernetes, CI/CD, Prometheus/Grafana/OpenTelemetry/Loki | `docker compose` with `restart: unless-stopped` and bounded logs; `scripts/smoke.sh` as the test gate; three-Pi status at `/admin/hub` (`GET /api/v1/cluster`) |
 
+**Earthquake detection (as built, simulated only).** The hub has a `seismic` hazard: peak ground acceleration in g,
+reported by the air node as an optional `seismic` object next to an optional `gas_valve` object ([`docs/HARDWARE.md`](./docs/HARDWARE.md)).
+No real node sends either yet. Only the simulator (`simulator/`, the `demo-sim` service) and the seeded
+`dev_seismic_*` devices do, so the hazard is exercised end to end in Demo and never on hardware. Three rules differ from other hazards:
+- **A corroboration exception.** Elsewhere building-internal alerting is never gated on corroboration. For
+  `seismic` one node, even critical, only reaches `verification` (`seismic_single_node`); two or more distinct
+  nodes give `alarm`, or `escalation` when the incident's peak (`Incident.peak_value`) reaches the critical level. Repeated readings
+  from one node do not corroborate. A single bumped node is far likelier than a real quake.
+- **A latch.** Once alarmed, a seismic incident does not clear on low readings; only a manager's resolve or dismiss
+  closes it. Before `alarm` it clears normally. It never auto-evacuates.
+- **Gas shutoff on simulated valves.** The simulated node closes its valve locally on `danger`, and when the incident first
+  alarms the hub sends `CLOSE` to the online nodes that report an open `gas_valve`. Reopening is staff-only and
+  limited to the Demo building; real hardware needs a manual on-site reset. No real gas valve is ever commanded.
+
 Status: covered by the backend test suite and a firmware-accurate simulator, not yet run on a physical Pi with the real sensors. Known limitations: [`README.md`](./README.md).
 
 ---

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:canary_resident/main.dart';
 import 'package:canary_resident/src/i18n.dart';
+import 'package:canary_resident/src/logic/hazard_advice.dart';
 import 'package:canary_resident/src/models/auth.dart';
 import 'package:canary_resident/src/models/check_in.dart';
 import 'package:canary_resident/src/models/incident.dart';
@@ -92,6 +93,12 @@ void main() {
       expect(_ro.hazardName('combustible_gas'), 'Scurgere de gaz');
       expect(_ro.hazardName('co'), 'Monoxid de carbon');
       expect(_ro.hazardName('water_leak'), 'Scurgere de apă');
+      expect(_ro.hazardName('seismic'), 'Cutremur');
+      expect(_en.hazardName('seismic'), 'Earthquake');
+      expect(hazardDont(_en, 'seismic'),
+          "Don't use the lift, open flames or electrical switches until gas and damage are checked.");
+      expect(_en.notifAlarmBodySeismic, startsWith('Earthquake shaking detected across the building.'));
+      expect(_ro.notifAlarmBodySeismic, startsWith('Seism detectat în toată clădirea.'));
       expect(_ro.checkInLabel(CheckInStatus.safeOutside), 'Am ieșit, sunt în siguranță');
       expect(_ro.checkInLabel(CheckInStatus.needsHelp), 'Am nevoie de ajutor');
       expect(_ro.linkMyUnit, 'Conectează-mi apartamentul');

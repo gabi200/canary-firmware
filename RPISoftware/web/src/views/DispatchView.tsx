@@ -30,6 +30,7 @@ import { ResidentRoster } from "../components/ResidentRoster";
 import { SafetySign } from "../components/SafetySigns";
 import { SignalBadge } from "../components/SignalBadge";
 import { SignatureBadge } from "../components/SignatureBadge";
+import { SeismicCard } from "../components/SeismicCard";
 import { SpreadOverlayCard } from "../components/SpreadOverlayCard";
 import { StatusPill } from "../components/StatusPill";
 import { WaterImpactCard } from "../components/WaterImpactCard";
@@ -293,6 +294,7 @@ export function DispatchView() {
 
               <FusionExplanationPanel incidentId={incident.id} />
               {incident.hazard_type === "water_leak" && <WaterImpactCard incidentId={incident.id} />}
+              {incident.hazard_type === "seismic" && <SeismicCard incident={incident} />}
               <OccupiedZonesCard occupied={acc?.zones_with_people ?? []} />
 
               <Card title={t("dispatch.timeline")}>

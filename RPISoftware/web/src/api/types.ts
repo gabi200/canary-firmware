@@ -75,6 +75,8 @@ export interface Incident {
   updated_ts: string;
   resolved_ts: string | null;
   last_value: number;
+  /** highest over-threshold reading seen (seismic: peak PGA in g); null on older incidents */
+  peak_value?: number | null;
   affected_zone_ids: string[];
   est_source_zone_id: string | null;
   est_source_x: number | null;
@@ -461,6 +463,10 @@ export interface AirStatusDoc extends StatusDocBase {
     led_color: string;
     led_on: boolean;
   };
+  /** accelerometer (peak ground acceleration in g); absent on nodes without one */
+  seismic?: { pga_g: number; peak_pga_g: number; state: string; warn_g: number; danger_g: number; valid: boolean };
+  /** remote gas shutoff valve; absent on nodes without one */
+  gas_valve?: { state: "open" | "closed"; reason?: string | null };
 }
 
 /** ESP32-C3 water leak + valve node (`water_sensor/StatusJson.cpp`). */
@@ -834,6 +840,22 @@ export interface WaterImpact {
   topology: "configured" | "not_configured" | "invalid";
   leaking_units: WaterImpactUnit[];
   affected: WaterImpactUnit[];
+}
+
+/** GET /incidents/{id}/gas-supply: the building's remote gas valves (earthquake incidents). */
+export interface GasSupplyNode {
+  node_id: string;
+  zone_id: string;
+  label: string;
+  state: "open" | "closed";
+  reason: string | null;
+}
+
+export interface GasSupply {
+  incident_id: string;
+  applicable: boolean;
+  state: "closed" | "partly_closed" | "open" | "no_valves";
+  nodes: GasSupplyNode[];
 }
 
 /** Evacuation what-if on a simulated graph (POST /scenarios/evacuation): never the building's

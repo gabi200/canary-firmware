@@ -2,6 +2,7 @@
 
 - `<base>/status`, `<base>/availability`: the real ESP32 firmware (app.ingestion.hardware).
 - `<base>/command/result`: device command results (app.commands).
+- `canary/demo-sim/control/ack`: the demo simulator's answers to the Demo Director (app.demo_ack).
 - `espectre/v1/devices/<id>/...`: ESPectre Wi-Fi motion boards (app.ingestion.espectre), first,
   so no other route ever sees them.
 - `<mqtt_topic_prefix>/.../telemetry|event`: legacy canary.telemetry.v1 (simulator).
@@ -24,7 +25,7 @@ import asyncio
 import json
 import logging
 
-from app import commands
+from app import commands, demo_ack
 from app.config import settings
 from app.db import SessionLocal
 from app.enums import EdgeState
@@ -62,6 +63,8 @@ async def dispatch(topic: str, raw: bytes, retain: bool = False, received_ts: fl
     try:
         if espectre.handles(topic):
             await espectre.handle_espectre_message(topic, raw, retain=retain, received_ts=received_ts)
+        elif topic == demo_ack.ACK_TOPIC:
+            demo_ack.handle_ack(raw)
         elif topic.endswith("/status") or topic.endswith("/availability"):
             await handle_hardware_message(topic, raw, retain=retain, received_ts=received_ts)
         elif topic.endswith("/command/result"):
@@ -98,6 +101,8 @@ async def run_mqtt_consumer(stop: asyncio.Event, subscribe: bool = True) -> None
                     await client.subscribe(topic, qos=1)
                     for extra in espectre.subscriptions():
                         await client.subscribe(extra, qos=1)
+                    if topic != "#":  # a narrower filter may miss the Demo Director's acks
+                        await client.subscribe(demo_ack.ACK_TOPIC, qos=1)
                     log.info("MQTT consumer subscribed to %s", topic)
                 else:
                     log.info("MQTT publish-only connection to %s", settings.mqtt_host)

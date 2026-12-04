@@ -10,7 +10,7 @@ import { useT } from "../i18n";
 
 export function DemoDirectorDrawer() {
   const { hubMode, session } = useAuth();
-  const { lang } = useT();
+  const { lang, t } = useT();
   const ro = lang === "ro";
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -86,6 +86,9 @@ export function DemoDirectorDrawer() {
                 </button>
                 {run.variables === s.id && run.isPending && (
                   <div className="muted small" role="status">{ro ? "Scenariul rulează…" : "Running scenario…"}</div>
+                )}
+                {run.variables === s.id && run.data?.mode === "script" && (
+                  <div className="muted small">{t("director.scriptMode")}</div>
                 )}
                 {run.variables === s.id && run.isError && (
                   <div className="err" role="alert">{ro ? "Scenariul nu a putut rula." : "Could not run scenario."}</div>

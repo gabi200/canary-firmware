@@ -20,7 +20,7 @@ from tests.conftest import auth_token, telemetry
 
 SECRET = "test-escalation-secret"
 NOTE = "Concentrator de oxigen in dormitorul din spate"
-PAYLOAD_KEYS = {"schema", "event_id", "sent_ts", "building", "incident", "accounting", "priority"}
+PAYLOAD_KEYS = {"schema", "event_id", "sent_ts", "building", "incident", "seismic", "accounting", "priority"}
 INCIDENT_KEYS = {"id", "state", "hazard_type", "severity", "opened_ts", "primary_zone_id", "primary_zone_label",
                  "est_source_zone_id", "est_source_zone_label", "triangulation_confidence", "signature_verdict"}
 

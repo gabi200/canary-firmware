@@ -82,6 +82,16 @@ async def build_payload(session: AsyncSession, incident: Incident, state: Incide
     statuses = await care.priority_statuses(session, incident)
     people = await care.priority_people(session, statuses)
     signature = (await AnalyticsService(session).latest_signatures([incident.id])).get(incident.id)
+    seismic = None
+    if incident.hazard_type == "seismic":
+        from app import seismic as seismic_mod  # deferred: seismic imports the incident spine
+
+        seismic = {
+            "peak_pga_g": incident.peak_value,
+            "nodes": len(incident.distinct_device_ids or []),
+            "zones": len(incident.affected_zone_ids or []),
+            "gas_supply": (await seismic_mod.gas_supply(session, incident.building_id)).state,
+        }
     return {
         "schema": SCHEMA,
         "event_id": str(uuid.uuid4()),
@@ -104,6 +114,7 @@ async def build_payload(session: AsyncSession, incident: Incident, state: Incide
             "triangulation_confidence": incident.triangulation_confidence,
             "signature_verdict": signature.label if signature is not None else None,
         },
+        "seismic": seismic,
         "accounting": {
             "occupancy_total": acc.occupancy_total,
             "accounted": acc.accounted,

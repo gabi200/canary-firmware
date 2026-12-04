@@ -388,6 +388,7 @@ class IncidentOut(BaseModel):
     false_alarm_class: str | None = None
     false_alarm_reason: str | None = None
     benign_score: float | None = None
+    peak_value: float | None = None
     signature: SignatureOut | None = None
 
 
@@ -1044,6 +1045,26 @@ class WaterImpactUnitOut(BaseModel):
     hops: int | None  # floors under the leak (below); None for riser
     via_unit_id: str
     riser: str | None = None
+
+
+class GasSupplyNodeOut(BaseModel):
+    node_id: str
+    zone_id: str
+    label: str  # zone label
+    state: str  # open | closed
+    reason: str | None = None
+
+
+class GasSupplyOut(BaseModel):
+    """Building gas supply as reported by the nodes' valves. state: open | closed | partly_closed | no_valves."""
+
+    state: str
+    nodes: list[GasSupplyNodeOut]
+
+
+class IncidentGasSupplyOut(GasSupplyOut):
+    incident_id: str
+    applicable: bool  # false: not a seismic incident
 
 
 class WaterImpactOut(BaseModel):

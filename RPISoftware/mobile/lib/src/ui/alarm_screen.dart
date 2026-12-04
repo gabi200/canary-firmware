@@ -242,6 +242,11 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen> {
                     ],
                     const SizedBox(width: 4),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (incident.hazardType == 'seismic') ...[
+                        Text(l10n.doSeismic,
+                          style: text.titleSmall!.copyWith(color: ink, fontSize: 15)),
+                        const SizedBox(height: 6),
+                      ],
                       Text(hazardDont(l10n, incident.hazardType),
                         style: text.titleSmall!.copyWith(color: ink, fontSize: 15)),
                       if (incident.isEvacuation) ...[
@@ -259,6 +264,24 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen> {
             sliver: SliverToBoxAdapter(child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (incident.hazardType == 'seismic' &&
+                    (ref.watch(gasSupplyProvider(widget.incidentId)).valueOrNull?.anyClosed ?? false)) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: palette.tint(HazardColors.warning),
+                      border: Border.all(color: palette.stateBorder(HazardColors.warning)),
+                      borderRadius: BorderRadius.circular(CanaryRadius.container)),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SafetySignImage(SafetySign.p003, size: 28),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(
+                          l10n.gasClosedBanner, style: text.titleSmall!.copyWith(fontSize: 15))),
+                      ]),
+                  ),
+                  const SizedBox(height: 20),
+                ],
                 WhereNowCard(
                   answer: answer,
                   busy: _answering,

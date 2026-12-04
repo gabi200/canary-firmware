@@ -91,6 +91,16 @@ _HYPERTABLES: list[tuple[str, str]] = [
 ]
 
 
+async def _add_column_if_missing(conn, table: str, column: str, ddl_type: str) -> None:
+    """`create_all` never alters existing tables: add a column shipped after its table did."""
+    if settings.is_postgres:
+        await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {ddl_type}"))
+        return
+    columns = await conn.run_sync(lambda sync: inspect(sync).get_columns(table))
+    if not any(c["name"] == column for c in columns):
+        await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}"))
+
+
 async def init_db() -> None:
     """Create all tables; convert time-series tables to hypertables on Postgres/Timescale."""
     # Import models so they register on Base.metadata before create_all.
@@ -98,12 +108,8 @@ async def init_db() -> None:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        if settings.is_postgres:
-            await conn.execute(text("ALTER TABLE signature_feedback ADD COLUMN IF NOT EXISTS assessment_id INTEGER"))
-        else:
-            columns = await conn.run_sync(lambda sync: inspect(sync).get_columns("signature_feedback"))
-            if not any(column["name"] == "assessment_id" for column in columns):
-                await conn.execute(text("ALTER TABLE signature_feedback ADD COLUMN assessment_id INTEGER"))
+        await _add_column_if_missing(conn, "signature_feedback", "assessment_id", "INTEGER")
+        await _add_column_if_missing(conn, "incidents", "peak_value", "FLOAT")
         for statement in _LATE_INDEXES:
             await conn.execute(text(statement))
 

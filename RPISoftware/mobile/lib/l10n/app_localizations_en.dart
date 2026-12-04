@@ -135,6 +135,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hazardWaterLeak => 'Water leak';
 
   @override
+  String get hazardSeismic => 'Earthquake';
+
+  @override
   String get hazardSmoke => 'Smoke / particulates';
 
   @override
@@ -278,6 +281,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get indicatorValve => 'Water valve';
 
   @override
+  String get indicatorSeismic => 'Shaking';
+
+  @override
+  String get indicatorGasValve => 'Gas valve';
+
+  @override
   String get trendRising => 'rising';
 
   @override
@@ -355,6 +364,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dontWaterLeak =>
       'Don\'t touch electrical devices or switches near water.';
+
+  @override
+  String get dontSeismic =>
+      'Don\'t use the lift, open flames or electrical switches until gas and damage are checked.';
+
+  @override
+  String get doSeismic =>
+      'Drop, cover and hold on. Stay away from windows. When the shaking stops, take the stairs out if there is damage.';
+
+  @override
+  String get gasClosedBanner => 'Gas supply closed as a precaution';
 
   @override
   String get dontDefault => 'Don\'t use the lift.';
@@ -559,6 +579,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get notifAlarmBodySmoke =>
       'Smoke or heavy particulates detected. Check for smoke or fire and ventilate if safe. If there is a fire, leave and call 112.';
+
+  @override
+  String get notifAlarmBodySeismic =>
+      'Earthquake shaking detected across the building. Drop, cover and hold on. When the shaking stops, use the stairs, not the lift, and leave if there is damage. Gas may have been shut off as a precaution.';
 
   @override
   String notifEvacuateTitle(String hazard) {

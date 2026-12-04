@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import argparse
 import copy
+import json
 import os
+import random
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -379,7 +381,7 @@ class HwSimUnchanged(unittest.TestCase):
         base = {"scenario": "normal", "host": env.get("MQTT_HOST", "localhost"),
                 "port": int(env.get("MQTT_PORT", "1883")), "username": env.get("MQTT_USERNAME") or None,
                 "password": env.get("MQTT_PASSWORD") or None, "air_base": "canary", "water_base": "water-sensor",
-                "fast": False, "warmup": 20.0, "duration": 0.0, "exit": False, "verbose": False,
+                "fast": False, "no_seismic": False, "warmup": 20.0, "duration": 0.0, "exit": False, "verbose": False,
                 # opt-in firmware OTA endpoint: off unless --ota-port is given
                 "ota_port": 0, "ota_bind": "127.0.0.1", "ota_ip": "", "ota_token": env.get("OTA_TOKEN", "sim-device-token")}
         return {**base, **changes}
@@ -406,11 +408,8 @@ class HwSimUnchanged(unittest.TestCase):
         self.assertEqual([n.base for n in sim.nodes], ["canary", "water-sensor"])
         self.assertTrue(all(n.log_heartbeats for n in sim.nodes))
         self.assertEqual(sorted(hw_sim.SCENARIOS),
-                         ["all", "co", "gas", "leak", "normal", "offline", "presence", "reboot", "smoke"])
+                         ["all", "co", "earthquake", "gas", "leak", "normal", "offline", "presence", "reboot", "smoke"])
 
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class DemoSimulator(unittest.TestCase):
@@ -438,3 +437,229 @@ class DemoSimulator(unittest.TestCase):
         cfg = bs.load_config(str(HERE / "rooms.demo.json"))
         self.assertTrue(cfg.rooms)
         self.assertEqual({r.scenario for r in cfg.rooms}, {"normal"})
+
+
+def air_node(*argv: str) -> hw_sim.AirNode:
+    node = hw_sim.AirNode("canary", hw_sim.Clock(1.0), hw_sim.parse_args(["--warmup", "0", *argv]))
+    node.boot(0.0)
+    return node
+
+
+def run_air(node: hw_sim.AirNode, start: float, seconds: float) -> float:
+    t = start
+    while t < start + seconds:
+        node.step(t)
+        t += 0.1
+    return t
+
+
+class SeismicNode(unittest.TestCase):
+    def test_air_status_has_seismic_and_valve(self):
+        node = air_node()
+        node.step(0.0)
+        doc = node.status(1.0)
+        self.assertEqual(set(doc["seismic"]), {"pga_g", "peak_pga_g", "state", "warn_g", "danger_g", "valid"})
+        self.assertTrue(0.002 <= doc["seismic"]["pga_g"] <= 0.006)
+        self.assertEqual((doc["seismic"]["state"], doc["seismic"]["warn_g"], doc["seismic"]["danger_g"]),
+                         ("ok", hw_sim.SEISMIC_WARN, hw_sim.SEISMIC_DANGER))
+        self.assertEqual((hw_sim.SEISMIC_WARN, hw_sim.SEISMIC_DANGER), (0.05, 0.15))
+        self.assertEqual(doc["gas_valve"], {"state": "open", "reason": "none"})
+        keys = list(doc)
+        self.assertEqual(keys[keys.index("presence") + 1:keys.index("alarm")], ["seismic", "gas_valve"])
+
+    def test_no_seismic_flag(self):
+        node = air_node("--no-seismic")
+        node.step(0.0)
+        doc = node.status(1.0)
+        self.assertNotIn("seismic", doc)
+        self.assertNotIn("gas_valve", doc)
+        self.assertEqual(node.command_topics, ("buzzer/set",))
+        self.assertEqual(node.command("gas-valve/set", "CLOSE", 1.0), ("UNKNOWN", False, "invalid_command"))
+        self.assertTrue(bs.parse_args(["--no-seismic"]).no_seismic)
+        self.assertFalse(bs.parse_args([]).no_seismic)
+        self.assertFalse(bs.parse_args([]).mqtt_control)
+        self.assertTrue(bs.parse_args(["--mqtt-control"]).mqtt_control)
+
+    def test_danger_closes_valve_locally_and_latches(self):
+        node = air_node()
+        node.set_pga(0.2)
+        t = run_air(node, 0.0, hw_sim.AirNode.TRIGGER_HOLD_S + 0.5)
+        doc = node.status(t)
+        self.assertEqual(doc["seismic"]["state"], "danger")
+        self.assertGreaterEqual(doc["seismic"]["peak_pga_g"], 0.15)
+        self.assertEqual(doc["alarm"]["hazard"], "seismic")
+        self.assertEqual(doc["alarm"]["led_color"], "white")
+        self.assertEqual(doc["gas_valve"], {"state": "closed", "reason": "seismic"})
+        node.set_pga(0.003)
+        t = run_air(node, t, hw_sim.AirNode.CLEAR_HOLD_S + 2.0)
+        doc = node.status(t)
+        self.assertEqual(doc["alarm"]["state"], "inactive")
+        self.assertEqual(doc["gas_valve"], {"state": "closed", "reason": "seismic"}, "the valve stays closed")
+        self.assertEqual(node.command("gas-valve/set", "OPEN", t), ("OPEN", True, "open"))
+        self.assertEqual(node.status(t)["gas_valve"], {"state": "open", "reason": "command"})
+        self.assertEqual(node.command("gas-valve/set", "CLOSE", t), ("CLOSE", True, "closed"))
+        self.assertEqual(node.status(t)["gas_valve"], {"state": "closed", "reason": "command"})
+
+    def test_warning_does_not_close_the_valve(self):
+        node = air_node()
+        node.set_pga(0.08)
+        t = run_air(node, 0.0, 5.0)
+        self.assertEqual(node.status(t)["seismic"]["state"], "warning")
+        self.assertEqual(node.gas_valve, "open")
+
+    def test_jitter_does_not_restart_the_trigger_hold(self):
+        random.seed(3)
+        node = air_node()
+        t = 0.0
+        while t < 6.0:  # per-tick jitter that often dips under the danger level
+            node.set_pga(random.uniform(0.12, 0.25))
+            node.step(t)
+            t += 0.1
+        self.assertEqual(node.channels["seismic"].state, "danger")
+        self.assertEqual(node.gas_valve_reason, "seismic")
+
+
+class EarthquakeScenario(unittest.TestCase):
+    def setUp(self):
+        cfg = bs.load_config(str(HERE / "rooms.demo.json"))
+        self.building = bs.Building(cfg.rooms, sim_args())
+
+    def air_sims(self):
+        return [s for s in self.building.sims if "air" in s.room.nodes]
+
+    def start_all(self):
+        for sim in self.building.sims:
+            for node in (sim.air, sim.water):
+                node.boot(sim.clock.now())
+
+    def test_earthquake_scenario_runs_offline(self):
+        random.seed(7)
+        sim = next(s for s in self.building.sims if s.room.zone_id == "zone_kitchen")
+        for node in (sim.air, sim.water):
+            node.boot(0.0)
+        clock = {"t": 0.0}
+        with mock.patch.object(hw_sim.Clock, "now", lambda self: clock["t"]), \
+                mock.patch.object(hw_sim.Node, "connect"), mock.patch.object(hw_sim.Node, "drop"):
+            sim.play("earthquake")
+            peak = 0.0
+            while clock["t"] < 80.0:
+                sim.tick()
+                peak = max(peak, sim.air.pga_g)
+                clock["t"] += 0.1
+            self.assertGreaterEqual(peak, 0.15)
+            self.assertGreaterEqual(sim.air.peaks["pga"], 0.15)
+            self.assertEqual(sim.air.gas_valve, "closed")
+            self.assertEqual(sim.air.gas_valve_reason, "seismic")
+            self.assertEqual(sim.air.alarm_state, "inactive", "the alarm cleared after the shaking")
+            self.assertLess(sim.air.pga_g, 0.01)
+
+    def test_control_normal_clears_seismic_at_once(self):
+        """A demo reset right after a quake: the next status is seismic ok, no clear hold, so the
+        hub's Reset does not see fresh danger heartbeats and open a new incident."""
+        random.seed(5)
+        sim = next(s for s in self.building.sims if s.room.zone_id == "zone_kitchen")
+        for node in (sim.air, sim.water):
+            node.boot(0.0)
+        clock = {"t": 0.0}
+        with mock.patch.object(hw_sim.Clock, "now", lambda self: clock["t"]), \
+                mock.patch.object(hw_sim.Node, "connect"), mock.patch.object(hw_sim.Node, "drop"):
+            sim.air.client, sim.air.connected = mock.Mock(), True
+            sim.play("earthquake")
+            while sim.air.channels["seismic"].state != "danger" and clock["t"] < 30.0:
+                sim.tick()
+                clock["t"] += 0.1
+            self.assertEqual(sim.air.alarm_hazard, "seismic")
+            sim.air.client.publish.reset_mock()
+            reply = self.building.handle_control(b'{"scenario":"normal","rooms":"all"}')
+            self.assertTrue(reply["ok"])
+            sim.tick()
+            statuses = [c.args[1] for c in sim.air.client.publish.call_args_list
+                        if c.args[0] == "air-kitchen/status"]
+            self.assertTrue(statuses, "a status is published at once")
+            doc = json.loads(statuses[0])
+            self.assertEqual(doc["seismic"]["state"], "ok")
+            self.assertNotEqual(doc["alarm"]["hazard"], "seismic")
+            self.assertFalse(doc["alarm"]["sounding"])
+            self.assertEqual(doc["gas_valve"]["state"], "closed", "the valve is the hub's to reopen")
+
+    def test_gas_console_actions(self):
+        self.assertEqual(bs.ACTIONS["gas-close"], (("air", "gas-valve/set", "CLOSE"),))
+        self.assertEqual(bs.ACTIONS["gas-open"], (("air", "gas-valve/set", "OPEN"),))
+        self.assertEqual(bs.ACTION_ALIASES["gaz inchide"], "gas-close")
+        self.assertEqual(bs.ACTION_ALIASES["gaz deschide"], "gas-open")
+        self.assertEqual(bs.ACTION_ALIASES[bs.norm("gaz-inchide")], "gas-close")
+        sim = next(s for s in self.building.sims if s.room.zone_id == "zone_kitchen")
+        sim.air.client, sim.air.connected = mock.Mock(), True
+        self.assertEqual(self.building.execute("bucatarie 12 gaz-inchide"), "")
+        sim.air.client.publish.assert_called_once_with("air-kitchen/gas-valve/set", "CLOSE", qos=1, retain=False)
+        sim.air.client.publish.reset_mock()
+        self.building.execute("bucatarie 12 gaz-deschide")
+        sim.air.client.publish.assert_called_once_with("air-kitchen/gas-valve/set", "OPEN", qos=1, retain=False)
+        self.assertIn("air node offline", self.building.execute("hol gas-close"))
+
+    def test_scenario_names(self):
+        self.assertEqual(bs.scenario_name("cutremur"), "earthquake")
+        self.assertEqual(bs.scenario_name("Seism"), "earthquake")
+        self.assertEqual(bs.SCENARIO_NEEDS["earthquake"], {"air"})
+        self.start_all()
+        self.assertIn("gas open", self.building.listing())
+
+    def test_control_message(self):
+        self.start_all()
+        reply = self.building.handle_control(b'{"scenario":"earthquake","rooms":"all","request_id":"r1"}')
+        self.assertTrue(reply["ok"])
+        self.assertEqual(reply["request_id"], "r1")
+        self.assertTrue(self.air_sims())
+        self.assertEqual({s.scenario for s in self.air_sims()}, {"earthquake"})
+        before = {s.room.zone_id: s.scenario for s in self.building.sims}
+        for payload in (b'{"scenario":"rm -rf","rooms":"all"}', b'{"scenario":"cutremur","rooms":"all"}',
+                        b'{"scenario":"normal","rooms":"nowhere"}', b'{"scenario":"normal","rooms":5}',
+                        b'{"scenario":"normal","rooms":"baie"}', b'{"scenario":["normal"]}'):
+            with self.subTest(payload=payload):
+                reply = self.building.handle_control(payload)
+                self.assertFalse(reply["ok"])
+                self.assertIn("error", reply)
+                self.assertEqual({s.room.zone_id: s.scenario for s in self.building.sims}, before)
+        for payload in (b"not json", b"[1]", b'"earthquake"', b"", b"\xff\xfe"):
+            self.assertIsNone(self.building.handle_control(payload))
+        self.assertEqual({s.room.zone_id: s.scenario for s in self.building.sims}, before)
+
+    def test_control_reset_has_no_request_id(self):
+        self.start_all()
+        self.building.handle_control(b'{"scenario":"earthquake","rooms":"all","request_id":"r1"}')
+        reply = self.building.handle_control(b'{"scenario":"normal","rooms":"all"}')
+        self.assertEqual((reply["ok"], reply["request_id"]), (True, None))
+        self.assertEqual({s.scenario for s in self.building.sims}, {"normal"})
+
+    def test_control_one_room_and_bad_request_id(self):
+        self.start_all()
+        reply = self.building.handle_control(b'{"scenario":"earthquake","rooms":"zone_kitchen","request_id":7}')
+        self.assertEqual((reply["ok"], reply["request_id"]), (True, None))
+        self.assertEqual([s.room.zone_id for s in self.building.sims if s.scenario == "earthquake"],
+                         ["zone_kitchen"])
+
+    def test_control_message_is_acked_on_the_ack_topic(self):
+        self.start_all()
+        client = mock.Mock()
+        bs.on_control_message(self.building, client, b'{"scenario":"normal","rooms":"all","request_id":"r9"}')
+        topic, body = client.publish.call_args.args
+        self.assertEqual((topic, bs.CONTROL_TOPIC), ("canary/demo-sim/control/ack", "canary/demo-sim/control"))
+        self.assertEqual(json.loads(body)["request_id"], "r9")
+        client.publish.reset_mock()
+        bs.on_control_message(self.building, client, b"not json")
+        client.publish.assert_not_called()
+
+    def test_toate_cutremur_staggers(self):
+        random.seed(11)
+        self.start_all()
+        self.building.command("toate", "cutremur")
+        with mock.patch.object(hw_sim.Node, "connect"), mock.patch.object(hw_sim.Node, "drop"):
+            for sim in self.building.sims:
+                sim.tick()
+        delays = [s.quake_delay for s in self.air_sims()]
+        self.assertTrue(all(d is not None and 0.0 <= d <= 2.0 for d in delays), delays)
+        self.assertGreater(len(set(delays)), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -177,3 +177,51 @@ classification, and motion is always weak context, so it can never make a hazard
 
 API: `GET /api/v1/incidents/{id}/fusion` (`evidence_items`) and
 `GET /api/v1/incidents/{id}/evidence-timeline`, staff only.
+
+## Earthquake
+
+A simulated earthquake: every room shakes in turn, one building-wide "Earthquake" incident opens, phones get
+earthquake advice, and the building's gas is shut off as a precaution. Nothing here touches real hardware: no
+node has an accelerometer yet, and only the simulated demo air nodes have a gas valve. Needs **Demo** mode.
+
+**Start it.**
+- **Demo Director** (top bar, Demo mode only): pick **Earthquake (building-wide shaking + gas shutoff)**.
+- or, at the building simulator's console: `toate cutremur` (also `toate seism` / `toate earthquake`), and one
+  room only with e.g. `bucatarie cutremur`. Each room starts after a random 0-2 s delay, so the shaking moves
+  through the building. Console gas commands: `gaz-inchide` / `gas-close`, `gaz-deschide` / `gas-open`.
+  `list` shows each room's valve. `--no-seismic` makes the simulator imitate today's firmware (no seismic
+  channel, no valve).
+
+**Simulator mode and script mode.** The hub tries simulator mode when an online demo air node in the Demo
+building reports a `seismic` object (the `demo-sim` service does; it runs with `--mqtt-control`). It publishes
+the scenario on `canary/demo-sim/control` (QoS 1) with a `request_id` and waits up to 2 s for the simulator's
+ack on `canary/demo-sim/control/ack` with the same `request_id` and `"ok": true`; then the Director answers
+`mode: "simulator"`. Shaking, the incident, each node's local valve close and the hub's backup `CLOSE` all
+happen through the normal pipeline. With no such node, with the broker down, or with no ack in time (or a
+refused one), the hub falls back to **script mode**: scripted
+readings on the seeded devices `dev_seismic_kitchen`, `dev_seismic_hallway` and `dev_seismic_boiler`, and the
+Director shows "Demo simulator not running: scripted readings, no gas valves". The incident is the same, but the
+gas line reads "No remote gas valves installed".
+
+**What happens.** The first room to shake opens a `verification` incident (`seismic_single_node`): one node never
+raises an earthquake alarm. When a second node shakes it becomes `alarm`, and `escalation` once the peak reaches
+the critical level (0.15 g), which notifies the external partners with earthquake wording. Seismic never
+auto-evacuates; the manager uses **Order evacuation** if needed. Once it has alarmed, the incident stays open
+when the shaking stops until a manager resolves or dismisses it.
+
+**What each screen shows.**
+- **Dispatch and manager views:** the earthquake card with the peak shaking in g and its word (light /
+  moderate / strong / severe), how many rooms felt it, the gas supply line ("Gas shut off in all 4 rooms", or
+  "No remote gas valves installed" in script mode) and the note "Expect aftershocks. Check for gas
+  smell and structural damage before reopening gas." The earthquake safety signs show drop, cover and hold on, and
+  no lift, flames or appliances.
+- **Sensors view / node cards:** the seismic reading in g and a gas valve chip (Open / Closed). Staff in Demo see
+  **Reopen gas** on closed valves.
+- **Phone:** the earthquake alarm advice and a "gas supply closed as a precaution" banner. The check-in flow is
+  unchanged.
+
+**Reset.** The valves latch closed until someone sends `OPEN`, they survive a node reboot, and the `normal`
+scenario does not reopen them. Reopen from the dashboard (**Reopen gas**), from the simulator (`toate gaz-deschide`),
+or reset the demo: Demo reset first sets the simulator back to `normal` (a room told `normal` stops shaking at
+once, without the 30 s clear hold, so no late heartbeat reopens an incident), then resolves the open demo
+incidents and sends `OPEN` to the demo valves. Reopening gas is refused outside the Demo building (403) and for residents.

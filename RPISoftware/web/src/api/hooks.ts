@@ -21,6 +21,7 @@ import type {
   Escalation,
   EvidenceTimeline,
   FusionExplanation,
+  GasSupply,
   NodeHistory,
   NodeOut,
   NodePatch,
@@ -207,6 +208,18 @@ export function useWaterImpact(incidentId: string | null) {
     queryFn: () => api.get<WaterImpact>(`/api/v1/incidents/${incidentId}/water-impact`, token),
     enabled: !!incidentId,
     refetchInterval: 30_000,
+    retry: false,
+  });
+}
+
+/** Remote gas valves of an earthquake incident's building; polled while the incident is open. */
+export function useGasSupply(incidentId: string | null, open = true) {
+  const { token } = useCtx();
+  return useQuery({
+    queryKey: ["gas-supply", incidentId],
+    queryFn: () => api.get<GasSupply>(`/api/v1/incidents/${incidentId}/gas-supply`, token),
+    enabled: !!incidentId,
+    refetchInterval: open ? 5_000 : false,
     retry: false,
   });
 }

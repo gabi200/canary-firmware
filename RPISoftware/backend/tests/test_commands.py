@@ -82,8 +82,8 @@ async def test_commands_publish_like_the_firmware_and_are_validated(client, mqtt
     assert (await _send(client, "canary", "SILENCE")).status_code == 429  # < 3 s after the last one
     await _age_commands(5)
     assert (await _send(client, "canary", "SILENCE")).status_code == 202
-    for command in ("OPEN", "CLOSE"):
-        assert (await _send(client, "canary", command)).status_code == 422, command
+    for command in ("OPEN", "CLOSE"):  # air nodes take them only with a gas valve
+        assert (await _send(client, "canary", command)).status_code == 409, command
     assert (await _send(client, "water-sensor", "TEST")).status_code == 422
     assert (await _send(client, "canary", "test")).status_code == 422
     for command, topic in (("CLOSE", "water-sensor/valve/set"), ("OPEN", "water-sensor/valve/set"),

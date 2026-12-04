@@ -227,6 +227,9 @@ export const commandName = (command: string, t: TFn) => tokenLabel(t, "cmdname",
 
 /** Why the hub refused to send (HTTP status of the POST). */
 export function commandErrorLabel(err: { status?: number; message: string }, t: TFn): string {
+  // gas valve refusals share their status codes with generic ones: tell them apart by the detail
+  if (err.status === 409 && err.message === "node has no gas valve") return t("nodecmd.errNoGasValve");
+  if (err.status === 403 && err.message.startsWith("Reopening gas requires")) return t("nodecmd.errGasReopen");
   switch (err.status) {
     case 409:
       return t("nodecmd.err409");

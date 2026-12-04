@@ -34,6 +34,7 @@ SafetySign hazardSign(String hazardType) => switch (hazardType) {
       'combustible_gas' => SafetySign.w021,
       'co' => SafetySign.w016,
       'water_leak' => SafetySign.w011,
+      'seismic' => SafetySign.w001,
       // ISO 7010 has no smoke sign; ISO 3864-1 says use the general warning.
       _ => SafetySign.w001,
     };
@@ -43,5 +44,6 @@ List<SafetySign> hazardAdviceSigns(String hazardType) => switch (hazardType) {
       'combustible_gas' => const [SafetySign.p020, SafetySign.p031, SafetySign.p003],
       'co' => const [SafetySign.e002],
       'water_leak' => const [SafetySign.p031],
+      'seismic' => const [SafetySign.p020, SafetySign.p003, SafetySign.e002],
       _ => const [SafetySign.p020],
     };

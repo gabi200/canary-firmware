@@ -64,6 +64,11 @@ RO: dict[str, str] = {
     "No leak": "Nicio scurgere",
     "Open": "Deschis",
     "Closed": "Închis",
+    "Shaking": "Seism",
+    "Gas valve": "Robinet gaz",
+    "Earthquake shaking detected": "Seism detectat",
+    "Drop, cover and hold on. When the shaking stops, check for gas smell and damage.":
+        "Aplecați-vă, adăpostiți-vă și țineți-vă bine. După ce se oprește, verificați mirosul de gaz și avariile.",
     # node headlines
     "Sensor offline": "Senzor deconectat",
     "No recent data from the sensor": "Nu există date recente de la senzor",
@@ -115,6 +120,7 @@ RO: dict[str, str] = {
     # incident titles (building summary headline)
     "Gas leak": "Scurgere de gaz",
     "Smoke / particulates": "Fum / particule",
+    "Earthquake": "Cutremur",
     "{hazard} ALARM": "ALARMĂ: {hazard}",
     "EVACUATE NOW — {hazard}": "EVACUAȚI ACUM — {hazard}",
     "{hazard} escalated": "{hazard} — incident escaladat",
@@ -134,8 +140,20 @@ RO: dict[str, str] = {
     "If there is a fire, leave and call 112.":
         "Fum sau multe particule detectate. Verificați dacă există fum sau foc și aerisiți dacă e sigur. "
         "Dacă e un incendiu, ieșiți și sunați la 112.",
+    "Earthquake shaking detected across the building. Drop, cover and hold on. "
+    "When the shaking stops, use the stairs, not the lift, and leave if there is damage. "
+    "Gas may have been shut off as a precaution.":
+        "Seism detectat în toată clădirea. Aplecați-vă, adăpostiți-vă și țineți-vă bine. "
+        "După ce se oprește, folosiți scările, nu liftul, și ieșiți dacă există avarii. "
+        "Gazul poate fi oprit ca măsură de precauție.",
+    "The earthquake incident was closed by the building manager. "
+    "Gas stays off until it is checked and reopened on site.":
+        "Incidentul seismic a fost închis de administrator. "
+        "Gazul rămâne oprit până este verificat și redeschis la fața locului.",
     "Evacuate via the safe route to the assembly point. Check in when safe.":
         "Evacuați pe traseul sigur până la punctul de adunare. Confirmați în aplicație când sunteți în siguranță.",
+    "Earthquake escalated to the monitoring centre. Peak shaking {peak} g across {rooms} rooms.":
+        "Cutremur escaladat către dispecerat. Seism maxim {peak} g în {rooms} camere.",
     "Incident escalated to monitoring/emergency partners.":
         "Incidentul a fost transmis dispeceratului de monitorizare și urgență.",
     "The hazard has cleared. It is safe to return per instructions.":

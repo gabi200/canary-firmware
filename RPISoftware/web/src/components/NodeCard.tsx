@@ -7,6 +7,7 @@ import { fmtAgo, fmtDateTime, fmtDuration } from "../lib/time";
 import { NodeAnalysisView } from "./Analysis";
 import { NodeCommands } from "./NodeCommands";
 import { ExternalDetectorSetting } from "./ExternalDetectorSetting";
+import { GasValveControl } from "./GasValveControl";
 import { NodeMonitor } from "./NodeMonitor";
 import { RawStatus } from "./RawStatus";
 import { StatusPill } from "./StatusPill";
@@ -103,8 +104,9 @@ export function NodeCard({ node, zones, zoneNames, canEdit, showPresence = true,
       )}
 
       {/* hardware test (managers / admins; renders nothing for other roles) */}
-      <NodeCommands node={node} variant="compact" />
+      <NodeCommands node={node} variant="compact" gasChipElsewhere />
       <ExternalDetectorSetting node={node} />
+      <GasValveControl node={node} room={zoneLabel(zoneNames, node.zone_id)} />
 
       <NodeMonitor node={node} showPresence={showPresence} />
 
