@@ -5,7 +5,7 @@
  */
 import { useGasSupply } from "../api/hooks";
 import type { Incident } from "../api/types";
-import { useT } from "../i18n";
+import { pluralCategory, useT } from "../i18n";
 import { fmtNumber } from "../lib/format";
 import { gasSupplyLine, intensityWord, type Intensity } from "../lib/seismic";
 import { Card } from "./Card";
@@ -25,6 +25,7 @@ export function SeismicCard({ incident, inline = false }: { incident: Incident; 
   const peak = incident.peak_value;
   const word = peak != null ? intensityWord(peak) : null;
   const line = gas.data ? gasSupplyLine(gas.data) : null;
+  const rooms = incident.affected_zone_ids.length;
   const body = (
     <>
       {peak != null && word && (
@@ -36,9 +37,15 @@ export function SeismicCard({ incident, inline = false }: { incident: Incident; 
         </div>
       )}
       <div className="small" style={{ marginBottom: 6 }}>
-        {t("seismic.felt", { rooms: incident.affected_zone_ids.length })}
+        {t(`seismic.felt.${pluralCategory(lang, rooms)}`, { rooms: fmtNumber(rooms, lang, 0) })}
       </div>
-      {line && <div className={`small ${line.tone}`} style={{ marginBottom: 6 }}>{t(line.key, line.vars)}</div>}
+      {line && (
+        <div className={`small ${line.tone}`} style={{ marginBottom: 6 }}>
+          {line.key === "gas.noValves"
+            ? t(line.key)
+            : t(`${line.key}.${pluralCategory(lang, line.vars.n)}`, line.vars)}
+        </div>
+      )}
       <div className="muted small">{t("seismic.aftershocks")}</div>
     </>
   );
