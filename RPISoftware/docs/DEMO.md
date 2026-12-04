@@ -210,9 +210,9 @@ auto-evacuates; the manager uses **Order evacuation** if needed. Once it has ala
 when the shaking stops until a manager resolves or dismisses it.
 
 **What each screen shows.**
-- **Dispatch and manager views:** the earthquake card with each room's peak shaking, highest first, with the word
-  light / moderate / strong / severe, how many nodes and rooms felt it, the gas supply line ("Gas shut off in 4 of 4
-  rooms", or "No remote gas valves installed" in script mode) and the note "Expect aftershocks. Check for gas
+- **Dispatch and manager views:** the earthquake card with the peak shaking in g and its word (light /
+  moderate / strong / severe), how many rooms felt it, the gas supply line ("Gas shut off in all 4 rooms", or
+  "No remote gas valves installed" in script mode) and the note "Expect aftershocks. Check for gas
   smell and structural damage before reopening gas." The earthquake safety signs show drop, cover and hold on, and
   no lift, flames or appliances.
 - **Sensors view / node cards:** the seismic reading in g and a gas valve chip (Open / Closed). Staff in Demo see
@@ -220,7 +220,8 @@ when the shaking stops until a manager resolves or dismisses it.
 - **Phone:** the earthquake alarm advice and a "gas supply closed as a precaution" banner. The check-in flow is
   unchanged.
 
-**Reset.** The valves latch closed until someone sends `OPEN`, they survive a simulator reboot, and the `normal`
+**Reset.** The valves latch closed until someone sends `OPEN`, they survive a node reboot, and the `normal`
 scenario does not reopen them. Reopen from the dashboard (**Reopen gas**), from the simulator (`toate gaz-deschide`),
-or reset the demo: Demo reset resolves the open demo incidents, sets the scenario back to `normal` and sends `OPEN`
-to the demo valves. Reopening gas is refused outside the Demo building (403) and for residents.
+or reset the demo: Demo reset first sets the simulator back to `normal` (a room told `normal` stops shaking at
+once, without the 30 s clear hold, so no late heartbeat reopens an incident), then resolves the open demo
+incidents and sends `OPEN` to the demo valves. Reopening gas is refused outside the Demo building (403) and for residents.

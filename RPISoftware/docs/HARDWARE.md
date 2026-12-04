@@ -105,8 +105,8 @@ warm-up after a power cut under 30 s; see `air_sensor/README.md`.
 **Planned, optional objects `seismic` and `gas_valve`** (no firmware sends them yet; only the simulator
 does). Both are optional and an older document without them keeps working:
 - `seismic.state` = `ok|warning|danger|fault` (no warm-up). `pga_g` is the peak ground acceleration over the
-  last reporting interval, `peak_pga_g` the peak since boot, in g. `warn_g` / `danger_g` are the node's own
-  thresholds. `fault` or `valid:false` produce no reading.
+  last 1 s (the simulator reports the peak of its last 1 s window), `peak_pga_g` the peak since boot, in g.
+  `warn_g` / `danger_g` are the node's own thresholds. `fault` or `valid:false` produce no reading.
 - `gas_valve.state` = `open|closed`; `gas_valve.reason` = `none|seismic|command`.
 - A node without `seismic` has no seismic Device row, and one without `gas_valve` never receives a gas-valve command.
 - Malformed `seismic` or `gas_valve` objects are dropped without affecting the rest of the document.
