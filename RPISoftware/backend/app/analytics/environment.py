@@ -86,6 +86,8 @@ _LABELS = {
     "health": "Sensor health",
     "leak": "Water leak",
     "valve": "Water valve",
+    "seismic": "Shaking",
+    "gas_valve": "Gas valve",
 }
 # device channel grading -> (value, level)
 _CHANNEL_STATES = {
@@ -286,6 +288,36 @@ def _channel(key: str, channel: object, fresh: bool, trend_: str | None) -> Indi
     return _indicator(key, level, tr(value), None, trend_ if graded else None)
 
 
+def _seismic(obj: object, fresh: bool) -> Indicator:
+    """Ground shaking, graded by the device itself (ok / warning / danger)."""
+    key = "seismic"
+    if not fresh or not isinstance(obj, dict) or obj.get("valid", True) is not True:
+        return _no_data(key)
+    level = {"ok": OK, "warning": ATTENTION, "danger": DANGER}.get(obj.get("state"))
+    pga = finite_number(obj.get("pga_g"))
+    if level is None or pga is None:
+        return _no_data(key)
+    return _indicator(key, level, f"{pga:.3f} g")
+
+
+def gas_valve_state(status: object) -> str | None:
+    """The air node's gas valve position ("open" / "closed"), None when absent or malformed."""
+    if not isinstance(status, dict):
+        return None
+    state = status.get("state")
+    return state if state in ("open", "closed") else None
+
+
+def _gas_valve(doc: dict) -> Indicator:
+    """Last known gas valve position (an actuator state, kept while the node is quiet)."""
+    state = gas_valve_state(doc.get("gas_valve"))
+    if state == "open":
+        return _indicator("gas_valve", OK, tr("Open"))
+    if state == "closed":
+        return _indicator("gas_valve", ATTENTION, tr("Closed"))
+    return _indicator("gas_valve", UNKNOWN, tr("Unknown"))
+
+
 def _air_quality(pm: object, fresh: bool, trend_: str | None) -> Indicator:
     key = "air_quality"
     if not fresh or not isinstance(pm, dict):
@@ -413,12 +445,18 @@ def _comfort_advice(value: str) -> str:
 
 def _air_findings(ind: Mapping[str, Indicator]) -> list[Finding]:
     health, co, gas, aq, comfort = (ind[k] for k in ("health", "co", "gas", "air_quality", "comfort"))
+    seismic = ind.get("seismic")
     findings = _connection_findings(health)
     if co.level == DANGER:
         findings.append((DANGER, tr("Dangerous carbon monoxide level"), tr("Leave the area now and call 112")))
     if gas.level == DANGER:
         findings.append(
             (DANGER, tr("Gas leak detected"), tr("Do not use flames or switches; leave the area and call 112"))
+        )
+    if seismic is not None and seismic.level == DANGER:
+        findings.append(
+            (DANGER, tr("Earthquake shaking detected"),
+             tr("Drop, cover and hold on. When the shaking stops, check for gas smell and damage."))
         )
     if aq.level == DANGER:
         findings.append(
@@ -533,6 +571,10 @@ def analyze_node(
             _occupancy(doc.get("presence"), fresh),
             _health(kind, doc, online, stale),
         ]
+        if isinstance(doc.get("seismic"), dict):
+            indicators.append(_seismic(doc["seismic"], fresh))
+        if isinstance(doc.get("gas_valve"), dict):
+            indicators.append(_gas_valve(doc))
         by_key = {i.key: i for i in indicators}
         headline, advice = _headline_and_advice(_air_findings(by_key), _air_default(by_key))
     else:

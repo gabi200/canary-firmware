@@ -24,12 +24,12 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.analytics.environment import finite_number
+from app.analytics.environment import finite_number, gas_valve_state  # noqa: F401 (re-exported)
 from app import firmware
 from app.analytics.nodes import broadcast_node, device_ids
 from app.config import settings
 from app.db import SessionLocal, engine
-from app.enums import NODE_CHANNELS, EdgeState, NodeKind, SensorType
+from app.enums import NODE_CHANNELS, OPTIONAL_AIR_CHANNELS, EdgeState, NodeKind, SensorType
 from app.ingestion.pipeline import ingest_telemetry
 from app.models import Device, Node, NodeFirmwareSeen, NodeInbox, NodeStatus, Zone
 from app.schemas import Location, ReadingThresholds, Signal, TelemetryPayload
@@ -49,6 +49,7 @@ _AIR_HAZARDS = {
     "co": ("ppm", "ppm", "warn_ppm", "danger_ppm"),
     "gas": ("adc", "adc", "warn_adc", "danger_adc"),  # raw MQ5 ADC counts, not ppm
     "particulate": ("pm2_5", "ug/m3", "warn_pm2_5", "danger_pm2_5"),
+    "seismic": ("pga_g", "g", "warn_g", "danger_g"),  # optional: older firmware has no seismic object
 }
 # A contact reads 1 (alarm or open wiring) or 0, so anything open is critical. Explicit so the
 # combustible_gas ppm defaults never apply to a boolean.
@@ -60,7 +61,8 @@ _EDGE_BY_STATE = {"ok": EdgeState.normal, "warning": EdgeState.warn, "danger": E
 # registered (base -> online), and the last presence reading per node.
 _pending_availability: dict[str, bool] = {}
 _last_presence: dict[str, tuple[float, float]] = {}  # node_id -> (value, monotonic ts)
-_channels_checked: set[str] = set()  # node_ids whose channel Device rows are known to exist
+# (node_id, has seismic object) pairs whose channel Device rows are known to exist
+_channels_checked: set[tuple[str, bool]] = set()
 
 
 def reset_state() -> None:
@@ -74,7 +76,8 @@ def forget_node(node_id: str, base: str) -> None:
     """Drop a deleted node's in-memory state, so its base topic registers afresh."""
     _pending_availability.pop(base, None)
     _last_presence.pop(node_id, None)
-    _channels_checked.discard(node_id)
+    _channels_checked.discard((node_id, False))
+    _channels_checked.discard((node_id, True))
 
 
 # --------------------------------------------------------------------------- #
@@ -326,9 +329,10 @@ async def _handle_status(base: str, raw: bytes, retain: bool, now: datetime) -> 
             node.online = True
             node.last_seen_ts = now
         session.add(NodeStatus(node_id=node.id, ts=now, uptime_ms=uptime, payload=doc))
-        if zone is not None and node.id not in _channels_checked:
-            await _add_missing_devices(session, node, kind, zone, now)
-            _channels_checked.add(node.id)
+        checked = (node.id, _has_channel(doc, "seismic"))
+        if zone is not None and checked not in _channels_checked:
+            await _add_missing_devices(session, node, kind, zone, now, doc)
+            _channels_checked.add(checked)
         await session.execute(_device_liveness(node))  # mirror liveness onto the node's Device rows
         await session.commit()
         session.expunge(node)  # keep the loaded node usable after the channel transactions
@@ -420,7 +424,8 @@ async def _register(session: AsyncSession, base: str, kind: NodeKind, doc: dict,
     if not _is_demo_base(base):  # demo nodes are placed by building_sim, not a technician
         session.add(NodeInbox(node_id=node_id, ts=now))
     for channel, sensor_type in NODE_CHANNELS[kind]:
-        await session.merge(_channel_device(node, channel, sensor_type, zone, now))
+        if _wanted(channel, doc):
+            await session.merge(_channel_device(node, channel, sensor_type, zone, now))
     log.info("registered %s node %s (base %r) in %s/%s", kind.value, node_id, base, zone.building_id, zone.id)
     return node
 
@@ -439,13 +444,25 @@ def _channel_device(node: Node, channel: str, sensor_type: SensorType, zone: Zon
     )
 
 
-async def _add_missing_devices(session: AsyncSession, node: Node, kind: NodeKind, zone: Zone, now: datetime) -> None:
-    """Device rows for channels added after the node registered (e.g. gas_detector); checked
-    once per node per process, so a status document normally costs no extra query."""
-    ids = device_ids(node.id, kind.value)
+def _has_channel(doc: dict, channel: str) -> bool:
+    return isinstance(doc.get(channel), dict)
+
+
+def _wanted(channel: str, doc: dict) -> bool:
+    """Optional channels (seismic) get a Device row only once the node reports them."""
+    return channel not in OPTIONAL_AIR_CHANNELS or _has_channel(doc, channel)
+
+
+async def _add_missing_devices(
+    session: AsyncSession, node: Node, kind: NodeKind, zone: Zone, now: datetime, doc: dict
+) -> None:
+    """Device rows for channels added after the node registered (e.g. gas_detector, seismic);
+    checked once per node and optional-channel set per process, so a status document normally
+    costs no extra query."""
+    ids = device_ids(node.id, kind.value, doc)
     existing = set((await session.scalars(select(Device.id).where(Device.id.in_(ids)))).all())
     for channel, sensor_type in NODE_CHANNELS[kind]:
-        if f"{node.id}:{channel}" not in existing:
+        if f"{node.id}:{channel}" not in existing and _wanted(channel, doc):
             session.add(_channel_device(node, channel, sensor_type, zone, now))
 
 

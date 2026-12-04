@@ -64,6 +64,11 @@ RO: dict[str, str] = {
     "No leak": "Nicio scurgere",
     "Open": "Deschis",
     "Closed": "Închis",
+    "Shaking": "Seism",
+    "Gas valve": "Robinet gaz",
+    "Earthquake shaking detected": "Seism detectat",
+    "Drop, cover and hold on. When the shaking stops, check for gas smell and damage.":
+        "Aplecați-vă, adăpostiți-vă și țineți-vă bine. După ce se oprește, verificați mirosul de gaz și avariile.",
     # node headlines
     "Sensor offline": "Senzor deconectat",
     "No recent data from the sensor": "Nu există date recente de la senzor",

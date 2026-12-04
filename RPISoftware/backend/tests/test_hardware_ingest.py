@@ -340,7 +340,7 @@ async def test_nodes_and_history_are_for_managers_and_dispatchers(client):
     history = resp.json()
     assert (history["node_id"], history["minutes"]) == ("canary", 60)
     assert history["fields"] == ["co.ppm", "gas.adc", "particulate.pm1_0", "particulate.pm2_5", "particulate.pm10",
-                                 "climate.temperature_c", "climate.humidity_percent", "presence.detected"]
+                                 "climate.temperature_c", "climate.humidity_percent", "presence.detected", "seismic.pga_g"]
     assert [p["values"]["co.ppm"] for p in history["points"]] == [3, 4]
     assert [p["values"]["presence.detected"] for p in history["points"]] == [1, 0]
 
@@ -383,10 +383,10 @@ async def test_resident_history_is_environmental_and_scoped_to_own_unit_or_commo
     assert resp.status_code == 200, resp.text
     history = resp.json()
     assert history["fields"] == ["co.ppm", "gas.adc", "particulate.pm1_0", "particulate.pm2_5", "particulate.pm10",
-                                 "climate.temperature_c", "climate.humidity_percent"]
+                                 "climate.temperature_c", "climate.humidity_percent", "seismic.pga_g"]
     assert [p["values"] for p in history["points"]][-1] == {
         "co.ppm": 4, "gas.adc": 640, "particulate.pm1_0": 4, "particulate.pm2_5": 7, "particulate.pm10": 9,
-        "climate.temperature_c": 22.4, "climate.humidity_percent": 41.5,
+        "climate.temperature_c": 22.4, "climate.humidity_percent": 41.5, "seismic.pga_g": None,
     }
     water = (await client.get("/api/v1/nodes/water-sensor/history", headers=ana)).json()
     assert water["fields"] == ["sensor.adc", "leak_latched"]

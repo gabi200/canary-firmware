@@ -83,6 +83,8 @@ NODE_CHANNELS: dict[NodeKind, tuple[tuple[str, SensorType], ...]] = {
         # external household gas detector's relay contact (1 = alarm or wiring open)
         ("gas_detector", SensorType.combustible_gas),
         ("presence", SensorType.radar_presence),
+        # optional (OPTIONAL_AIR_CHANNELS): only nodes whose status document carries it own the Device
+        ("seismic", SensorType.seismic),
     ),
     NodeKind.water: (("leak", SensorType.water_leak),),
 }
