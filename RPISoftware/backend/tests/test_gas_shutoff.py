@@ -178,6 +178,15 @@ async def test_gas_supply_states(client):
     assert resp.status_code == 404
 
 
+async def test_gas_supply_hides_the_nodes_from_residents(client):
+    await _set_valve("va", CLOSED)
+    inc_id = await _quake()
+    resp = await client.get(f"/api/v1/incidents/{inc_id}/gas-supply", headers=await _hdr(client, "ana"))
+    assert resp.status_code == 200, resp.text
+    assert (resp.json()["applicable"], resp.json()["state"], resp.json()["nodes"]) == (True, "closed", [])
+    assert [n["node_id"] for n in (await _supply(client, inc_id))["nodes"]] == ["va"], "staff still see them"
+
+
 async def test_gas_supply_ignores_malformed_valve(client):
     await _set_valve("va", {"state": "banana"})
     inc_id = await _quake()
