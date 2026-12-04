@@ -56,3 +56,18 @@ async def test_escalation_payload_seismic(client):
         )
         assert (await escalation.build_payload(session, gas, IncidentState.escalation))["seismic"] is None
         await session.commit()
+
+
+def test_seismic_escalation_body():
+    inc = _incident("seismic")
+    inc.peak_value, inc.affected_zone_ids = 0.237, ["zone_kitchen", "zone_hallway", "zone_boiler"]
+    title, body = _message(inc, IncidentState.escalation)
+    assert title == "Earthquake escalated"
+    assert body == "Earthquake escalated to the monitoring centre. Peak shaking 0.24 g across 3 rooms."
+    _, ro_body = _message(inc, IncidentState.escalation, partial(translate, "ro"))
+    assert ro_body == "Cutremur escaladat către dispecerat. Seism maxim 0.24 g în 3 camere."
+
+
+def test_escalation_body_of_other_hazards_unchanged():
+    _, body = _message(_incident("co"), IncidentState.escalation)
+    assert body == "Incident escalated to monitoring/emergency partners."

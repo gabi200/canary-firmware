@@ -99,7 +99,12 @@ def _message(incident: Incident, state: IncidentState, t: Translator = _english)
             t("Evacuate via the safe route to the assembly point. Check in when safe."),
         )
     if state == IncidentState.escalation:
-        return (t("{hazard} escalated", hazard=hz), t("Incident escalated to monitoring/emergency partners."))
+        title = t("{hazard} escalated", hazard=hz)
+        if incident.hazard_type == "seismic" and incident.peak_value is not None:
+            body = "Earthquake escalated to the monitoring centre. Peak shaking {peak} g across {rooms} rooms."
+            rooms = len(incident.affected_zone_ids or [])
+            return (title, t(body, peak=f"{incident.peak_value:.2f}", rooms=str(rooms)))
+        return (title, t("Incident escalated to monitoring/emergency partners."))
     if state == IncidentState.resolution:
         body = _CLEAR_BODY.get(incident.hazard_type, "The hazard has cleared. It is safe to return per instructions.")
         return (t("{hazard} — all clear", hazard=hz), t(body))

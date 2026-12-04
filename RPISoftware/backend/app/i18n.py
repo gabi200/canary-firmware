@@ -152,6 +152,8 @@ RO: dict[str, str] = {
         "Gazul rămâne oprit până este verificat și redeschis la fața locului.",
     "Evacuate via the safe route to the assembly point. Check in when safe.":
         "Evacuați pe traseul sigur până la punctul de adunare. Confirmați în aplicație când sunteți în siguranță.",
+    "Earthquake escalated to the monitoring centre. Peak shaking {peak} g across {rooms} rooms.":
+        "Cutremur escaladat către dispecerat. Seism maxim {peak} g în {rooms} camere.",
     "Incident escalated to monitoring/emergency partners.":
         "Incidentul a fost transmis dispeceratului de monitorizare și urgență.",
     "The hazard has cleared. It is safe to return per instructions.":
