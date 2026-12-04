@@ -92,6 +92,8 @@
   "indicatorOccupancy": "Occupancy",
   "indicatorLeak": "Water leak",
   "indicatorValve": "Water valve",
+  "indicatorSeismic": "Shaking",
+  "indicatorGasValve": "Gas valve",
   "trendRising": "rising",
   "trendFalling": "falling",
   "trendStable": "stable",

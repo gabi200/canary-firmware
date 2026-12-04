@@ -491,7 +491,7 @@ class _IndicatorRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(_indicatorIcon(i.key), size: 18, color: color),
+          Icon(indicatorIcon(i.key), size: 18, color: color),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -620,7 +620,7 @@ IconData _kindIcon(String kind) => switch (kind) {
     };
 
 /// Icon per indicator key (HARDWARE.md §3); fallback labels: `indicatorLabel()`.
-IconData _indicatorIcon(String key) => switch (key) {
+IconData indicatorIcon(String key) => switch (key) {
       'air_quality' => Icons.grain,
       'co' => Icons.cloud,
       'gas' => Icons.local_fire_department,
@@ -628,6 +628,8 @@ IconData _indicatorIcon(String key) => switch (key) {
       'occupancy' => Icons.person,
       'leak' => Icons.water_drop,
       'valve' => Icons.plumbing,
+      'seismic' => Icons.vibration,
+      'gas_valve' => Icons.gas_meter_outlined,
       'health' => Icons.sensors,
       _ => Icons.info_outline,
     };

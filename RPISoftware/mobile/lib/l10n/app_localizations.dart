@@ -542,6 +542,18 @@ abstract class AppLocalizations {
   /// **'Water valve'**
   String get indicatorValve;
 
+  /// No description provided for @indicatorSeismic.
+  ///
+  /// In en, this message translates to:
+  /// **'Shaking'**
+  String get indicatorSeismic;
+
+  /// No description provided for @indicatorGasValve.
+  ///
+  /// In en, this message translates to:
+  /// **'Gas valve'**
+  String get indicatorGasValve;
+
   /// No description provided for @trendRising.
   ///
   /// In en, this message translates to:

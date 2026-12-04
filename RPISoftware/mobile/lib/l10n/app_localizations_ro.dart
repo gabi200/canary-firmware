@@ -286,6 +286,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get indicatorValve => 'Robinet de apă';
 
   @override
+  String get indicatorSeismic => 'Seism';
+
+  @override
+  String get indicatorGasValve => 'Robinet de gaz';
+
+  @override
   String get trendRising => 'în creștere';
 
   @override

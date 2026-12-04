@@ -80,6 +80,8 @@
   "indicatorOccupancy": "Prezență",
   "indicatorLeak": "Scurgere de apă",
   "indicatorValve": "Robinet de apă",
+  "indicatorSeismic": "Seism",
+  "indicatorGasValve": "Robinet de gaz",
   "trendRising": "în creștere",
   "trendFalling": "în scădere",
   "trendStable": "stabil",

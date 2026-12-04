@@ -133,6 +133,8 @@ extension AppLocalizationsLabels on AppLocalizations {
         'occupancy' => indicatorOccupancy,
         'leak' => indicatorLeak,
         'valve' => indicatorValve,
+        'seismic' => indicatorSeismic,
+        'gas_valve' => indicatorGasValve,
         'health' => kindSensor,
         _ => key,
       };

@@ -281,6 +281,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get indicatorValve => 'Water valve';
 
   @override
+  String get indicatorSeismic => 'Shaking';
+
+  @override
+  String get indicatorGasValve => 'Gas valve';
+
+  @override
   String get trendRising => 'rising';
 
   @override
