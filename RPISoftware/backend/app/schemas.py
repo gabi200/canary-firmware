@@ -388,6 +388,7 @@ class IncidentOut(BaseModel):
     false_alarm_class: str | None = None
     false_alarm_reason: str | None = None
     benign_score: float | None = None
+    peak_value: float | None = None
     signature: SignatureOut | None = None
 
 

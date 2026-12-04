@@ -246,6 +246,7 @@ class Incident(Base):
     false_alarm_reason: Mapped[str | None] = mapped_column(String, nullable=True)
     benign_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     advisory: Mapped[bool] = mapped_column(Boolean, default=False)  # micro-leak trend / non-alarming
+    peak_value: Mapped[float | None] = mapped_column(Float, nullable=True)  # max over-threshold reading seen
 
 
 class IncidentEvent(Base):

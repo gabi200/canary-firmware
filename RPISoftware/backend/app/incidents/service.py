@@ -24,6 +24,7 @@ from app.detection.thresholds import Thresholds, effective_thresholds
 from app.enums import (
     ALARMED_STATES,
     AUTO_EVAC_HAZARDS,
+    LATCHED_HAZARDS,
     OPEN_INCIDENT_STATES,
     EdgeState,
     HazardType,
@@ -83,6 +84,14 @@ class IncidentService:
         # heartbeat must never "all clear" an incident whose source went silent. Nor may
         # one device clear it while another device's last reading still says hazard.
         if is_clearing(sensor_type, value, edge_state, th):
+            # A latched hazard (earthquake) stays up once residents are alarmed: shaking
+            # stopping is not an all-clear, only a manager resolves it.
+            if (
+                hazard in LATCHED_HAZARDS
+                and incident is not None
+                and IncidentState(incident.state) in ALARMED_STATES
+            ):
+                return incident
             if (
                 incident is not None
                 and device_id in (incident.distinct_device_ids or [])
@@ -98,7 +107,7 @@ class IncidentService:
         # Sub-threshold (above clear, below detection): not an alarm. Look for a slow
         # micro-leak trend; never create a phantom over-threshold incident here.
         if level == NORMAL:
-            if incident is None:
+            if incident is None and hazard != HazardType.seismic:
                 await self._maybe_micro_leak(building_id, zone_id, device_id, sensor_type, th)
             return incident
 
@@ -118,6 +127,7 @@ class IncidentService:
 
         incident.clear_count = 0
         incident.last_value = value
+        incident.peak_value = max(incident.peak_value or 0.0, value)
         incident.samples_over_threshold += 1
         incident.advisory = False  # a real over-threshold reading is no longer advisory-only
         devices = set(incident.distinct_device_ids or [])
@@ -139,6 +149,7 @@ class IncidentService:
             distinct_devices_over=len(devices),
             neighbor_corroboration=len(zones) >= 2,
             unaccounted_gt0=unaccounted_gt0,
+            peak_critical=incident.peak_value >= th.critical,
         )
         decision = evaluate(sensor_type, value, edge_state, ctx, th)
         if decision.target_state is None:
@@ -146,19 +157,26 @@ class IncidentService:
 
         # False-alarm reduction: classify the signal shape. May HOLD a corroborated,
         # non-critical escalation in verification. Critical / edge alarms are never held.
-        assessment = await self._assess_false_alarm(
-            building_id, device_id, sensor_type, edge_state, multi_sensor, th
+        # Seismic has no signal-shape or signature classifier: a quake is not a gas trend.
+        is_seismic = hazard == HazardType.seismic
+        assessment = (
+            None
+            if is_seismic
+            else await self._assess_false_alarm(
+                building_id, device_id, sensor_type, edge_state, multi_sensor, th
+            )
         )
-        incident.false_alarm_class = assessment.classification
-        incident.false_alarm_reason = assessment.reason
-        incident.benign_score = assessment.benign_score
+        if assessment is not None:
+            incident.false_alarm_class = assessment.classification
+            incident.false_alarm_reason = assessment.reason
+            incident.benign_score = assessment.benign_score
 
         # Hazard signature (air nodes): a fire signature cancels every hold, for any hazard;
         # a confident benign one may hold only a corroborated PARTICULATE escalation from a
         # single sensor in a single zone. Gas / CO and real cross-sensor corroboration are
         # never held by it. Critical readings and node alarms never reach these branches
         # (their reason is never "corroborated").
-        signature = await self._classify_signature(incident, device_id)
+        signature = None if is_seismic else await self._classify_signature(incident, device_id)
 
         target = decision.target_state
         reason = decision.reason
@@ -166,7 +184,7 @@ class IncidentService:
         corroborated = decision.reason == "corroborated"
         if signature is not None and signature.overrides_hold:
             pass
-        elif corroborated and assessment.suppress_escalation:
+        elif corroborated and assessment is not None and assessment.suppress_escalation:
             target = IncidentState.verification
             reason = f"held_{assessment.classification}"
             fast_path = False
