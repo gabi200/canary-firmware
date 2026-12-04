@@ -14,6 +14,7 @@ from app.detection.thresholds import Thresholds, effective_thresholds
 from app.enums import (
     AUTO_EVAC_HAZARDS,
     EdgeState,
+    HazardType,
     IncidentState,
     SensorType,
     Severity,
@@ -61,6 +62,7 @@ class DetectionContext:
     distinct_devices_over: int  # distinct devices that have been over threshold
     neighbor_corroboration: bool  # another zone in the building also over threshold
     unaccounted_gt0: bool  # there are unaccounted occupants
+    peak_critical: bool = False  # some sample of this incident has reached the critical level
 
 
 @dataclass(frozen=True)
@@ -83,7 +85,9 @@ def evaluate(
 
     Building-internal alerting is never gated on corroboration: a single node at
     its critical threshold (or an edge_state of alarm) reaches `alarm` on its own.
-    Corroboration only gates the outward `escalation` hop.
+    Corroboration only gates the outward `escalation` hop. Seismic is the documented
+    exception: a single accelerometer can be jolted by a door slam or a bump, so a
+    seismic incident needs two distinct devices before it reaches `alarm`.
     """
     hazard = hazard_for_sensor(sensor_type)
     if hazard is None:
@@ -92,6 +96,17 @@ def evaluate(
     level = reading_level(sensor_type, value, edge_state, thresholds)
     if level == NORMAL:
         return Decision(None, Severity.info, "below_threshold", False, False)
+
+    if hazard == HazardType.seismic:
+        if ctx.distinct_devices_over < 2:
+            return Decision(
+                IncidentState.verification, Severity.warning, "seismic_single_node", False, False
+            )
+        if level == CRITICAL or ctx.peak_critical:
+            return Decision(IncidentState.escalation, Severity.critical, "seismic_corroborated", True, True)
+        return Decision(
+            IncidentState.alarm, Severity.warning, "seismic_corroborated", True, ctx.unaccounted_gt0
+        )
 
     corroborated = (
         ctx.distinct_devices_over >= 2

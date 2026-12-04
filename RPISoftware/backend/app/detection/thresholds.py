@@ -30,6 +30,8 @@ THRESHOLDS: dict[SensorType, Thresholds] = {
     SensorType.water_leak: Thresholds(detection=1.0, critical=1.0, clear=0.5, units="bool"),
     # PM2.5; alarms but never auto-evacuates (not in AUTO_EVAC_HAZARDS).
     SensorType.particulate: Thresholds(detection=35.0, critical=150.0, clear=25.0, units="ug/m3"),
+    # peak ground acceleration; alarms but never auto-evacuates, and needs two nodes to agree
+    SensorType.seismic: Thresholds(detection=0.05, critical=0.15, clear=0.02, units="g"),
 }
 
 

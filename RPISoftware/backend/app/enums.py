@@ -18,6 +18,7 @@ class SensorType(str, Enum):
     particulate = "particulate"  # PM2.5 from the air node (smoke / particulates)
     wifi_presence = "wifi_presence"
     radar_presence = "radar_presence"  # LD2410 presence from the air node
+    seismic = "seismic"  # peak ground acceleration (g) from the air node's accelerometer
 
 
 class HazardType(str, Enum):
@@ -27,11 +28,18 @@ class HazardType(str, Enum):
     co = "co"
     water_leak = "water_leak"
     particulate = "particulate"
+    seismic = "seismic"
 
 
 # sensor_type values that map to a hazard (presence types are occupancy, never a hazard)
 HAZARD_SENSOR_TYPES: frozenset[SensorType] = frozenset(
-    {SensorType.combustible_gas, SensorType.co, SensorType.water_leak, SensorType.particulate}
+    {
+        SensorType.combustible_gas,
+        SensorType.co,
+        SensorType.water_leak,
+        SensorType.particulate,
+        SensorType.seismic,
+    }
 )
 
 # sensor_type values routed to occupancy estimation
@@ -43,6 +51,13 @@ OCCUPANCY_SENSOR_TYPES: frozenset[SensorType] = frozenset(
 AUTO_EVAC_HAZARDS: frozenset[HazardType] = frozenset(
     {HazardType.combustible_gas, HazardType.co}
 )
+
+# hazards whose incident does not auto-clear when readings settle (an earthquake is over
+# physically, but the building needs a human to confirm it is safe)
+LATCHED_HAZARDS: frozenset[HazardType] = frozenset({HazardType.seismic})
+
+# air-node channels that older firmware may not report; their absence is not a fault
+OPTIONAL_AIR_CHANNELS: frozenset[str] = frozenset({"seismic"})
 
 
 def hazard_for_sensor(sensor_type: SensorType) -> HazardType | None:
