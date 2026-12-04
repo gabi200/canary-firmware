@@ -1047,6 +1047,26 @@ class WaterImpactUnitOut(BaseModel):
     riser: str | None = None
 
 
+class GasSupplyNodeOut(BaseModel):
+    node_id: str
+    zone_id: str
+    label: str  # zone label
+    state: str  # open | closed
+    reason: str | None = None
+
+
+class GasSupplyOut(BaseModel):
+    """Building gas supply as reported by the nodes' valves. state: open | closed | partly_closed | no_valves."""
+
+    state: str
+    nodes: list[GasSupplyNodeOut]
+
+
+class IncidentGasSupplyOut(GasSupplyOut):
+    incident_id: str
+    applicable: bool  # false: not a seismic incident
+
+
 class WaterImpactOut(BaseModel):
     """Units a water leak may reach, from the configured plumbing topology. Potentially affected
     only: no volume estimate and no valve action. topology: configured | not_configured | invalid."""

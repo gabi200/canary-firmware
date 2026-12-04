@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
 
-from app import demo_bridge  # noqa: E402
+from app import demo_bridge, seismic  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import Base, SessionLocal, engine, get_session, init_db  # noqa: E402
 from app.main import app  # noqa: E402
@@ -62,6 +62,7 @@ async def client() -> AsyncClient:
         yield c
 
     await demo_bridge.drain()
+    await seismic.drain()
     await engine.dispose()
     _remove_db_files()
 
@@ -108,6 +109,7 @@ def intelligence_client(tmp_path, monkeypatch):
             yield
         finally:
             await demo_bridge.drain()
+            await seismic.drain()
             await escalation.stop()
             await test_engine.dispose()
 
@@ -119,6 +121,7 @@ def intelligence_client(tmp_path, monkeypatch):
     monkeypatch.setitem(app.dependency_overrides, get_session, test_session)
     monkeypatch.setattr(escalation, "SessionLocal", sessions)
     monkeypatch.setattr(demo_bridge, "SessionLocal", sessions)
+    monkeypatch.setattr(seismic, "SessionLocal", sessions)
     with TestClient(app, headers={"Accept-Language": "en"}) as client:
         token = client.post("/api/v1/auth/token", json={"username": "mihai"}).json()["access_token"]
         client.headers["Authorization"] = f"Bearer {token}"
