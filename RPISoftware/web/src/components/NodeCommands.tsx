@@ -188,9 +188,11 @@ interface Props {
   node: CommandableNode;
   /** compact: one row of small buttons (sensor pages); full: big buttons (Devices grid) */
   variant?: "full" | "compact";
+  /** a GasValveControl next to it shows the chip of gas valve commands (CLOSE / OPEN on air) */
+  gasChipElsewhere?: boolean;
 }
 
-export function NodeCommands({ node, variant = "full" }: Props) {
+export function NodeCommands({ node, variant = "full", gasChipElsewhere = false }: Props) {
   const { t, lang } = useT();
   const { session, token } = useAuth();
   const qc = useQueryClient();
@@ -203,7 +205,8 @@ export function NodeCommands({ node, variant = "full" }: Props) {
   if (!canCommand(session?.role)) return null;
 
   const spacing = !!live && now - live.startedAt < COMMAND_SPACING_MS;
-  const chipVisible = !!live && (pending || now - (live.settledAt ?? live.startedAt) < CHIP_MS);
+  const gasCommand = gasChipElsewhere && node.kind === "air" && (live?.command === "CLOSE" || live?.command === "OPEN");
+  const chipVisible = !!live && !gasCommand && (pending || now - (live.settledAt ?? live.startedAt) < CHIP_MS);
   const reason = !node.online
     ? t("nodecmd.offlineReason")
     : pending

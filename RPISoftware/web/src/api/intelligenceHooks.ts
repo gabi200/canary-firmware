@@ -390,7 +390,7 @@ export function useRunDemoScenario() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (scenarioId: string) =>
-      api.post<{ ok: boolean; scenario_id: string }>(`/api/v1/demo/scenarios/${scenarioId}`, token),
+      api.post<{ ok: boolean; scenario_id: string; mode?: "simulator" | "script" }>(`/api/v1/demo/scenarios/${scenarioId}`, token),
     onSuccess: () => {
       void qc.invalidateQueries();
     },

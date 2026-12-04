@@ -34,6 +34,8 @@ export function hazardSign(hazard: string): SignCode {
       return "W016";
     case "water_leak":
       return "W011";
+    case "seismic":
+      return "W001";
     default:
       // ISO 7010 has no smoke sign; ISO 3864-1 says use the general warning.
       return "W001";
@@ -49,6 +51,8 @@ export function hazardAdviceSigns(hazard: string): SignCode[] {
       return ["E002"];
     case "water_leak":
       return ["P031"];
+    case "seismic":
+      return ["P020", "P003", "E002"];
     default:
       return ["P020"];
   }

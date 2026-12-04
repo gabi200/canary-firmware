@@ -22,6 +22,7 @@ import { ZoneNormalCard } from "../components/ZoneNormalCard";
 import { WaterImpactCard } from "../components/WaterImpactCard";
 import { PriorityAlert, PriorityPanel, priorityAwaiting } from "../components/PriorityPanel";
 import { ResidentList, ResidentRoster } from "../components/ResidentRoster";
+import { SeismicCard } from "../components/SeismicCard";
 import { SafetySign, hazardSign } from "../components/SafetySigns";
 import { SignalBadge } from "../components/SignalBadge";
 import { SignatureBadge } from "../components/SignatureBadge";
@@ -123,6 +124,7 @@ export function ManagerView() {
               <EscalationLine incidentId={inc.id} />
               <IncidentActions incident={inc} />
               {inc.hazard_type === "water_leak" && <WaterImpactCard incidentId={inc.id} inline />}
+              {inc.hazard_type === "seismic" && <SeismicCard incident={inc} inline />}
             </div>
           ))}
         </Card>
