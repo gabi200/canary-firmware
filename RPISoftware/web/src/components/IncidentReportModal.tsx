@@ -6,7 +6,7 @@ import { useEffect } from "react";
 
 import type { Accounting, Incident, IncidentEvent, Triangulation } from "../api/types";
 import type { RescuePriorityItem } from "../api/intelligenceHooks";
-import { useT } from "../i18n";
+import { pick, useT } from "../i18n";
 import { hazardLabel, zoneLabel } from "../lib/labels";
 import { fmtClock, fmtDateTime } from "../lib/time";
 
@@ -34,7 +34,6 @@ export function IncidentReportModal({
   priorities,
 }: Props) {
   const { t, lang } = useT();
-  const ro = lang === "ro";
   useEffect(() => {
     if (!open) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -61,13 +60,13 @@ export function IncidentReportModal({
     >
       <div className="modal-card report-sheet">
         <div className="row no-print" style={{ marginBottom: 14, gap: 8 }}>
-          <h3 style={{ margin: 0 }}>{ro ? "Raport Incident (ISU / Asociație)" : "Incident Report (ISU / HOA)"}</h3>
+          <h3 style={{ margin: 0 }}>{pick(lang, "Incident Report (ISU / HOA)", "Raport Incident (ISU / Asociație)", "Vorfallbericht (Feuerwehr / Hausverwaltung)")}</h3>
           <div className="spacer" />
           <button type="button" className="btn primary" onClick={() => window.print()}>
-            {ro ? "Printează / Salvează PDF" : "Print / Save PDF"}
+            {pick(lang, "Print / Save PDF", "Printează / Salvează PDF", "Drucken / als PDF speichern")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
-            {ro ? "Închide" : "Close"}
+            {pick(lang, "Close", "Închide", "Schließen")}
           </button>
         </div>
 
@@ -75,31 +74,31 @@ export function IncidentReportModal({
           <div>
             <div style={{ fontSize: 20, fontWeight: 700 }}>Canary — {buildingName}</div>
             <div className="muted small">
-              ID: {incident.id} · {ro ? "Deschis" : "Opened"}: {fmtDateTime(incident.opened_ts, lang)}
+              ID: {incident.id} · {pick(lang, "Opened", "Deschis", "Geöffnet")}: {fmtDateTime(incident.opened_ts, lang)}
             </div>
           </div>
           <div style={{ textAlign: "right" }}>
             <div style={{ fontWeight: 700 }}>{hazard}</div>
-            <div className="muted small">{ro ? "Stare" : "State"}: {incident.state} · {incident.severity}</div>
+            <div className="muted small">{pick(lang, "State", "Stare", "Status")}: {incident.state} · {incident.severity}</div>
           </div>
         </div>
 
         <div className="grid cols-3" style={{ margin: "14px 0", gap: 10 }}>
           <div className="well">
-            <div className="muted small">{ro ? "Sursă estimată" : "Estimated source"}</div>
+            <div className="muted small">{pick(lang, "Estimated source", "Sursă estimată", "Geschätzte Quelle")}</div>
             <div style={{ fontWeight: 700 }}>{srcZone}</div>
             {triangulation?.confidence != null && (
-              <div className="muted small">{Math.round(triangulation.confidence * 100)}% {ro ? "încredere" : "confidence"}</div>
+              <div className="muted small">{Math.round(triangulation.confidence * 100)}% {pick(lang, "confidence", "încredere", "Konfidenz")}</div>
             )}
           </div>
           <div className="well">
-            <div className="muted small">{ro ? "Persoane estimate / confirmate" : "Estimated / Confirmed safe"}</div>
+            <div className="muted small">{pick(lang, "Estimated / Confirmed safe", "Persoane estimate / confirmate", "Geschätzt / bestätigt in Sicherheit")}</div>
             <div style={{ fontWeight: 700 }}>
               {Math.round(accounting?.occupancy_total ?? 0)} / {accounting?.accounted ?? 0}
             </div>
           </div>
           <div className="well">
-            <div className="muted small">{ro ? "Neconfirmați / Ajutor" : "Unaccounted / Needs help"}</div>
+            <div className="muted small">{pick(lang, "Unaccounted / Needs help", "Neconfirmați / Ajutor", "Nicht gemeldet / braucht Hilfe")}</div>
             <div style={{ fontWeight: 700 }}>
               {accounting?.unaccounted ?? 0} / {accounting?.needs_help ?? 0}
             </div>
@@ -109,14 +108,14 @@ export function IncidentReportModal({
         {priorities.length > 0 && (
           <div style={{ marginBottom: 14 }}>
             <div className="panel-label" style={{ marginBottom: 6 }}>
-              {ro ? "Prioritate salvare" : "Rescue Priority"}
+              {pick(lang, "Rescue Priority", "Prioritate salvare", "Rettungspriorität")}
             </div>
             {priorities.map((p) => {
               const count = p.needs_help + p.unaccounted;
-              const people = count === 1 ? (ro ? "persoană" : "person") : (ro ? "persoane" : "people");
+              const people = count === 1 ? (pick(lang, "person", "persoană", "Person")) : (pick(lang, "people", "persoane", "Personen"));
               return (
                 <div key={p.zone_id ?? "unknown-location"} className="row small" style={{ padding: "4px 0", borderBottom: "1px solid var(--border)" }}>
-                  <strong>#{p.rank} {p.zone_id === null && ro ? "Locație necunoscută" : p.label}</strong>
+                  <strong>#{p.rank} {p.zone_id === null ? pick(lang, p.label, "Locație necunoscută", "Unbekannter Ort") : p.label}</strong>
                   <div className="spacer" />
                   <span>{p.zone_id === null ? `${count} ${people}` : `${p.priority_score}/100 (${p.urgency})`}</span>
                 </div>
@@ -127,7 +126,7 @@ export function IncidentReportModal({
 
         <div>
           <div className="panel-label" style={{ marginBottom: 6 }}>
-            {ro ? "Cronologie incident" : "Incident Timeline"}
+            {pick(lang, "Incident Timeline", "Cronologie incident", "Vorfallverlauf")}
           </div>
           {events.map((e) => (
             <div key={e.id} className="row small" style={{ padding: "4px 0", borderBottom: "1px solid var(--border)" }}>
@@ -139,9 +138,7 @@ export function IncidentReportModal({
         </div>
 
         <div className="muted small" style={{ marginTop: 14 }}>
-          {ro
-            ? "Sistem consultativ Canary — nu înlocuiește detectoarele certificate sau evaluarea oficială ISU."
-            : "Canary advisory report — does not replace certified life-safety detectors or official emergency evaluation."}
+          {pick(lang, "Canary advisory report — does not replace certified life-safety detectors or official emergency evaluation.", "Sistem consultativ Canary — nu înlocuiește detectoarele certificate sau evaluarea oficială ISU.", "Canary-Hinweisbericht — ersetzt weder zertifizierte Brandmelder noch die offizielle Bewertung durch die Einsatzkräfte.")}
         </div>
       </div>
     </div>

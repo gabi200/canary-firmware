@@ -6,12 +6,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { useDemoScenarios, useRunDemoScenario } from "../api/intelligenceHooks";
 import { useAuth } from "../auth/AuthContext";
-import { useT } from "../i18n";
+import { pick, useT } from "../i18n";
 
 export function DemoDirectorDrawer() {
   const { hubMode, session } = useAuth();
   const { lang, t } = useT();
-  const ro = lang === "ro";
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -45,13 +44,13 @@ export function DemoDirectorDrawer() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
       >
-        {ro ? "Regizor Demo" : "Demo Director"}
+        {pick(lang, "Demo Director", "Regizor Demo", "Demo-Regie")}
       </button>
 
       {open && (
         <div className="director-popover" role="dialog" aria-label="Demo Director">
           <div className="row" style={{ marginBottom: 8 }}>
-            <strong>{ro ? "Scenarii Demo (1-click)" : "Demo Scenarios (1-click)"}</strong>
+            <strong>{pick(lang, "Demo Scenarios (1-click)", "Scenarii Demo (1-click)", "Demo-Szenarien (1 Klick)")}</strong>
             <div className="spacer" />
             <button type="button" className="btn small-btn" onClick={() => setOpen(false)}>
               ×
@@ -59,10 +58,10 @@ export function DemoDirectorDrawer() {
           </div>
           <div className="stack-sm">
             {scenarios.isPending && (
-              <div className="muted small" role="status">{ro ? "Se încarcă scenariile…" : "Loading scenarios…"}</div>
+              <div className="muted small" role="status">{pick(lang, "Loading scenarios…", "Se încarcă scenariile…", "Szenarien werden geladen…")}</div>
             )}
             {scenarios.isError && (
-              <div className="err" role="alert">{ro ? "Scenariile nu s-au putut încărca." : "Could not load scenarios."}</div>
+              <div className="err" role="alert">{pick(lang, "Could not load scenarios.", "Scenariile nu s-au putut încărca.", "Szenarien konnten nicht geladen werden.")}</div>
             )}
             {(scenarios.data?.scenarios ?? []).map((s) => (
               <div key={s.id}>
@@ -74,31 +73,31 @@ export function DemoDirectorDrawer() {
                 >
                   <div className="row" style={{ gap: 8, alignItems: "center" }}>
                     <strong className="grow" style={{ textAlign: "left" }}>
-                      {ro ? s.title_ro : s.title_en}
+                      {pick(lang, s.title_en, s.title_ro, s.title_de)}
                     </strong>
                     <span className={`pill ${s.severity === "normal" ? "ok-badge" : s.severity}`}>
                       {s.severity}
                     </span>
                   </div>
                   <div className="muted small" style={{ textAlign: "left", marginTop: 3 }}>
-                    {ro ? s.summary_ro : s.summary_en}
+                    {pick(lang, s.summary_en, s.summary_ro, s.summary_de)}
                   </div>
                 </button>
                 {run.variables === s.id && run.isPending && (
-                  <div className="muted small" role="status">{ro ? "Scenariul rulează…" : "Running scenario…"}</div>
+                  <div className="muted small" role="status">{pick(lang, "Running scenario…", "Scenariul rulează…", "Szenario läuft…")}</div>
                 )}
                 {run.variables === s.id && run.data?.mode === "script" && (
                   <div className="muted small">{t("director.scriptMode")}</div>
                 )}
                 {run.variables === s.id && run.isError && (
-                  <div className="err" role="alert">{ro ? "Scenariul nu a putut rula." : "Could not run scenario."}</div>
+                  <div className="err" role="alert">{pick(lang, "Could not run scenario.", "Scenariul nu a putut rula.", "Szenario konnte nicht ausgeführt werden.")}</div>
                 )}
               </div>
             ))}
           </div>
           {run.isSuccess && (
             <div className="muted small" style={{ marginTop: 8 }}>
-              {ro ? "Scenariu declanșat — dashboard-ul se actualizează live." : "Scenario triggered — dashboard updating live."}
+              {pick(lang, "Scenario triggered — dashboard updating live.", "Scenariu declanșat — dashboard-ul se actualizează live.", "Szenario ausgelöst — der Leitstand aktualisiert sich live.")}
             </div>
           )}
         </div>

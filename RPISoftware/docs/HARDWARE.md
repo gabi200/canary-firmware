@@ -308,11 +308,12 @@ the time remaining in `health.detail` and the shaking level in the `seismic` val
 | GET | `/buildings/{id}/zones` | any authenticated (resident: own building) | `ZoneOut[]`, now also `unit_label` and `floor_label` (e.g. `Ap. 12`, `Etaj 3`) |
 
 **Language:** generated REST text (`label`, `value`, `detail`, `headline`, `advice`, incident titles) is
-Romanian when `Accept-Language` starts with `ro`, else English; codes never change, WebSocket events stay English.
-Room, floor and flat names are stored as typed (the demo data is Romanian). An English JSON response, and
-an English notification, shows the known Romanian names in English (`Bucătărie` → `Kitchen`, `Ap. 12` →
-`Apt. 12`, `Etaj 3` → `Floor 3`, `Centrală termică` → `Boiler room`; with or without diacritics; table in
-`app/place_names.py`). Only the display changes: the stored name stays Romanian, and other names (people,
+Romanian when `Accept-Language` starts with `ro`, German when it starts with `de` (the dashboard), else
+English; codes never change, WebSocket events stay English.
+Room, floor and flat names are stored as typed (the demo data is Romanian). An English or German JSON
+response, and an English notification, shows the known Romanian names in that language (`Bucătărie` →
+`Kitchen` / `Küche`, `Ap. 12` → `Apt. 12` / `Whg. 12`, `Etaj 3` → `Floor 3` / `Etage 3`, `Centrală termică` →
+`Boiler room` / `Heizraum`; with or without diacritics; table in `app/place_names.py`). Only the display changes: the stored name stays Romanian, and other names (people,
 custom room names) pass through unchanged.
 Stored notifications (resident `push`, manager `web_push`) are written in each recipient's `/me` `language`
 (default `ro`), whatever the triggering request's language; external-integration rows stay English.

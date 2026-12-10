@@ -20,8 +20,8 @@ from app.i18n import translate
 
 MAX_CHARS = 800
 
-_LANGUAGE = {"ro": "Romanian", "en": "English"}
-_LLM_LANGUAGES = {"en", "ro"}
+_LANGUAGE = {"ro": "Romanian", "en": "English", "de": "German"}
+_LLM_LANGUAGES = {"en", "ro"}  # German briefs come from the template
 # Tokens as English words; each word is a key of the RO catalog (app.i18n).
 _HAZARD = {  # as app.notify.service titles incidents
     "combustible_gas": "Gas leak",
@@ -104,7 +104,7 @@ def _cap(text: str) -> str:
 
 
 async def generate(facts: dict, lang: str) -> dict:
-    """The brief in `lang` (ro | en, anything else is English) as {"text", "source": "llm" | "template",
+    """The brief in `lang` (ro | en | de, anything else is English) as {"text", "source": "llm" | "template",
     "model", "node", "verified", "fallback_reason"}; `node` is this node, the one that wrote it.
     Both English and Romanian LLM outputs are gated by `verify_brief` to prevent hallucinated numbers/times."""
     lang = lang if lang in _LANGUAGE else "en"

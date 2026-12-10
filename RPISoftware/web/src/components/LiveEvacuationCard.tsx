@@ -4,28 +4,26 @@
  * showing auto-blocked zones, safest exit paths per unit, and congested stairs/corridors.
  */
 import { useLiveEvacuation } from "../api/intelligenceHooks";
-import { useT } from "../i18n";
+import { pick, useT } from "../i18n";
 import { Card } from "./Card";
 
 export function LiveEvacuationCard() {
   const { lang } = useT();
-  const ro = lang === "ro";
   const q = useLiveEvacuation(true);
   const data = q.data;
 
   if (q.isError || !data || data.routing_status === "unavailable") {
     return (
-      <Card title={ro ? "Rerutare evacuare live" : "Live Evacuation Rerouting"}>
+      <Card title={pick(lang, "Live Evacuation Rerouting", "Rerutare evacuare live", "Live-Umleitung der Evakuierung")}>
         {q.isError ? (
-          <div className="err" role="alert">{ro ? "Nu s-au putut încărca rutele." : "Could not load evacuation routes."}</div>
+          <div className="err" role="alert">{pick(lang, "Could not load evacuation routes.", "Nu s-au putut încărca rutele.", "Evakuierungswege konnten nicht geladen werden.")}</div>
         ) : !data ? (
-          <div className="muted small" role="status">{ro ? "Se calculează rutele…" : "Computing live routes…"}</div>
+          <div className="muted small" role="status">{pick(lang, "Computing live routes…", "Se calculează rutele…", "Live-Wege werden berechnet…")}</div>
         ) : (
           <div className="muted small" role="status">
-            {ro ? "Rute indisponibile. Lipsește o hartă de evacuare verificată sau o corespondență a zonelor."
-              : "Routing unavailable. A verified evacuation map or zone mapping is missing."}
+            {pick(lang, "Routing unavailable. A verified evacuation map or zone mapping is missing.", "Rute indisponibile. Lipsește o hartă de evacuare verificată sau o corespondență a zonelor.", "Wegeführung nicht verfügbar. Es fehlt ein geprüfter Evakuierungsplan oder eine Bereichszuordnung.")}
             {data.unmapped_hazard_zones.length > 0 && (
-              <div>{ro ? "Zone de risc nemapate" : "Unmapped hazard zones"}: {data.unmapped_hazard_zones.join(", ")}</div>
+              <div>{pick(lang, "Unmapped hazard zones", "Zone de risc nemapate", "Nicht zugeordnete Gefahrenbereiche")}: {data.unmapped_hazard_zones.join(", ")}</div>
             )}
           </div>
         )}
@@ -34,21 +32,19 @@ export function LiveEvacuationCard() {
   }
 
   return (
-    <Card title={ro ? "Rerutare evacuare live & blocaje" : "Live Evacuation Rerouting & Bottlenecks"}>
+    <Card title={pick(lang, "Live Evacuation Rerouting & Bottlenecks", "Rerutare evacuare live & blocaje", "Live-Umleitung der Evakuierung & Engpässe")}>
       <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
         <span className="pill neutral-pill">
-          {ro ? "Zone blocate" : "Blocked"}: {data.blocked_zones.length || 0}
+          {pick(lang, "Blocked", "Zone blocate", "Blockiert")}: {data.blocked_zones.length || 0}
         </span>
         {data.at_risk_zones.length > 0 && (
           <span className="pill detection">
-            {ro ? "Risc propagare" : "At-risk"}: {data.at_risk_zones.join(", ")}
+            {pick(lang, "At-risk", "Risc propagare", "Gefährdet")}: {data.at_risk_zones.join(", ")}
           </span>
         )}
         {data.stranded_people != null && data.stranded_people > 0 && (
           <span className="pill alarm">
-            {ro
-              ? `${data.stranded_people} persoane fără cale liberă!`
-              : `${data.stranded_people} people stranded!`}
+            {pick(lang, `${data.stranded_people} people stranded!`, `${data.stranded_people} persoane fără cale liberă!`, `${data.stranded_people} Personen ohne freien Weg!`)}
           </span>
         )}
       </div>
@@ -58,10 +54,10 @@ export function LiveEvacuationCard() {
           <div key={r.room_id} className="well">
             <div className="row" style={{ gap: 8, alignItems: "center" }}>
               <strong>{r.room_label}</strong>
-              <span className="muted small">({r.people} {ro ? "pers." : "ppl"})</span>
+              <span className="muted small">({r.people} {pick(lang, "ppl", "pers.", "Pers.")})</span>
               <div className="spacer" />
               {r.stranded ? (
-                <span className="pill alarm">{ro ? "BLOCAT — necesită salvare" : "STRANDED — rescue needed"}</span>
+                <span className="pill alarm">{pick(lang, "STRANDED — rescue needed", "BLOCAT — necesită salvare", "EINGESCHLOSSEN — Rettung nötig")}</span>
               ) : (
                 <span className={`pill ${r.uses_at_risk_zone ? "detection" : "ok-badge"}`}>
                   → {r.exit_label} ({r.length_m} m)
@@ -80,13 +76,13 @@ export function LiveEvacuationCard() {
       {data.bottlenecks.length > 0 && (
         <div style={{ marginTop: 12 }}>
           <div className="panel-label" style={{ marginBottom: 6 }}>
-            {ro ? "Încărcare coridoare / scări" : "Corridor & Stair Load"}
+            {pick(lang, "Corridor & Stair Load", "Încărcare coridoare / scări", "Auslastung von Fluren & Treppen")}
           </div>
           <div className="stack-xs">
             {data.bottlenecks.slice(0, 4).map((b) => (
               <div key={b.edge_id} className="row small" style={{ gap: 8 }}>
                 <span className="grow">{b.label}</span>
-                <span className="muted">{b.people} {ro ? "pers." : "ppl"}</span>
+                <span className="muted">{b.people} {pick(lang, "ppl", "pers.", "Pers.")}</span>
                 <span className={`pill ${b.congested ? "alarm" : "neutral-pill"}`}>
                   ~{b.minutes_to_clear} min
                 </span>
@@ -97,9 +93,12 @@ export function LiveEvacuationCard() {
       )}
 
       <div className="muted small" style={{ marginTop: 10 }}>
-        {ro
-          ? "Simulare demo cu rute și număr de persoane ilustrative."
-          : data.advisory_label}
+        {pick(
+          lang,
+          data.advisory_label,
+          "Simulare demo cu rute și număr de persoane ilustrative.",
+          "Demo-Simulation mit beispielhaften Wegen und Personenzahlen.",
+        )}
       </div>
     </Card>
   );

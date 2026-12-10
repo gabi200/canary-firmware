@@ -45,6 +45,8 @@ SCENARIOS = [
         "title_ro": "Vârf la gătit",
         "summary_en": "Simulates a brief gas reading spike in the kitchen with a scripted cooking label.",
         "summary_ro": "Simulează un vârf scurt al senzorului de gaz din bucătărie, etichetat ca gătit în scenariu.",
+        "title_de": "Kochspitze",
+        "summary_de": "Simuliert eine kurze Spitze des Gaswerts in der Küche mit einem vorgegebenen Koch-Label.",
         "severity": "warning",
     },
     {
@@ -53,6 +55,8 @@ SCENARIOS = [
         "title_ro": "Incendiu mocnit + Propagare + Senzor offline",
         "summary_en": "CO rises in Bedroom & Boiler while Bedroom presence node goes offline — showcases spread ETA, live rerouting, and #1 rescue priority.",
         "summary_ro": "CO crește în Dormitor și Centrală iar senzorul de prezență din Dormitor cade — demonstrează propagarea, rerutarea și prioritatea #1 de salvare.",
+        "title_de": "Schwelbrand + Ausbreitung + Knoten offline",
+        "summary_de": "CO steigt in Schlafzimmer und Heizraum, während der Anwesenheitsknoten im Schlafzimmer ausfällt — zeigt Ausbreitungsprognose, Live-Umleitung und Rettungspriorität Nr. 1.",
         "severity": "evacuation",
     },
     {
@@ -61,6 +65,8 @@ SCENARIOS = [
         "title_ro": "Scurgere de gaz coroborată (Triangulare)",
         "summary_en": "Kitchen + Boiler gas sensors both trip in sequence — shows triangulation halo tightening from 1 to 2 sensors.",
         "summary_ro": "Senzorii de gaz din Bucătărie și Centrală se declanșează în secvență — halo-ul de triangulare se strânge pe sursă.",
+        "title_de": "Bestätigtes Gasleck (Triangulation)",
+        "summary_de": "Die Gassensoren in Küche und Heizraum lösen nacheinander aus — der Triangulationshalo zieht sich von 1 auf 2 Sensoren zusammen.",
         "severity": "alarm",
     },
     {
@@ -69,6 +75,8 @@ SCENARIOS = [
         "title_ro": "Scurgere de apă în cascadă",
         "summary_en": "Kitchen water probe trips on Floor 3 — activates vertical floor-below impact alerts.",
         "summary_ro": "Sonda de apă din Bucătărie (Etaj 3) se declanșează — activează alertele de impact pe etajele inferioare.",
+        "title_de": "Wasserleck-Kaskade",
+        "summary_de": "Die Wassersonde in der Küche (Etage 3) löst aus — aktiviert Warnungen für die darunterliegenden Etagen.",
         "severity": "warning",
     },
     {
@@ -77,6 +85,8 @@ SCENARIOS = [
         "title_ro": "Cutremur (seism în toată clădirea + închiderea gazului)",
         "summary_en": "Shakes every room of the demo building: one building-wide earthquake incident, alerts to phones, the monitoring centre notified and gas shut off on the simulated valves.",
         "summary_ro": "Scutură toate camerele clădirii demo: un singur incident seismic, alerte pe telefoane, dispeceratul anunțat și gazul oprit pe robinetele simulate.",
+        "title_de": "Erdbeben (Erschütterung im ganzen Gebäude + Gasabsperrung)",
+        "summary_de": "Erschüttert jeden Raum des Demo-Gebäudes: ein gebäudeweiter Erdbebenvorfall, Warnungen an die Telefone, Leitstelle benachrichtigt und Gas an den simulierten Ventilen abgesperrt.",
         "severity": "alarm",
     },
     {
@@ -85,6 +95,8 @@ SCENARIOS = [
         "title_ro": "Resetează Demo la Normal",
         "summary_en": "Resolves all open demo incidents and brings all demo devices back online.",
         "summary_ro": "Rezolvă toate incidentele demo active și readuce toți senzorii online.",
+        "title_de": "Demo zurücksetzen (alles in Ordnung)",
+        "summary_de": "Behebt alle offenen Demo-Vorfälle und bringt alle Demo-Geräte wieder online.",
         "severity": "normal",
     },
 ]

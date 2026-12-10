@@ -3,29 +3,28 @@
  * Gives HOA managers and residents everyday health & maintenance value outside emergencies.
  */
 import { useComfortDigest } from "../api/intelligenceHooks";
-import { useT } from "../i18n";
+import { pick, useT } from "../i18n";
 import { Card } from "./Card";
 
 export function ComfortDigestCard() {
   const { lang } = useT();
-  const ro = lang === "ro";
   const q = useComfortDigest();
   const data = q.data;
 
   if (!data) return null;
 
   return (
-    <Card title={ro ? "Confort zilnic, Risc mucegai & IAQ" : "Daily Comfort, Mould Risk & IAQ Digest"}>
+    <Card title={pick(lang, "Daily Comfort, Mould Risk & IAQ Digest", "Confort zilnic, Risc mucegai & IAQ", "Täglicher Komfort, Schimmelrisiko & IAQ")}>
       <div className="row" style={{ gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
         <div className="well" style={{ minWidth: 130 }}>
-          <div className="muted small">{ro ? "Scor IAQ mediu" : "Building Avg IAQ"}</div>
+          <div className="muted small">{pick(lang, "Building Avg IAQ", "Scor IAQ mediu", "Mittlerer IAQ-Wert")}</div>
           <div style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
             {data.average_iaq != null ? `${data.average_iaq}/100` : "—"}
           </div>
         </div>
         {data.high_mould_zones.length > 0 && (
           <div className="well grow">
-            <div className="muted small">{ro ? "Atenție condens / mucegai" : "High Mould Risk"}</div>
+            <div className="muted small">{pick(lang, "High Mould Risk", "Atenție condens / mucegai", "Hohes Schimmelrisiko")}</div>
             <div style={{ fontWeight: 600, color: "var(--amber-fg)" }}>{data.high_mould_zones.join(", ")}</div>
           </div>
         )}
@@ -43,7 +42,7 @@ export function ComfortDigestCard() {
               )}
               {z.mould_risk !== "unknown" && (
                 <span className={`pill ${z.mould_risk === "high" ? "alarm" : z.mould_risk === "moderate" ? "detection" : "neutral-pill"}`}>
-                  {ro ? "Mucegai" : "Mould"}: {z.mould_risk}
+                  {pick(lang, "Mould", "Mucegai", "Schimmel")}: {z.mould_risk}
                 </span>
               )}
               <div className="spacer" />
@@ -61,7 +60,7 @@ export function ComfortDigestCard() {
       {data.mq5_compensation.length > 0 && (
         <div style={{ marginTop: 12 }}>
           <div className="panel-label" style={{ marginBottom: 6 }}>
-            {ro ? "Compensare derivă MQ5 (Temp / Umiditate)" : "MQ5 Temp/RH Drift Compensation"}
+            {pick(lang, "MQ5 Temp/RH Drift Compensation", "Compensare derivă MQ5 (Temp / Umiditate)", "MQ5-Driftkompensation (Temp. / Feuchte)")}
           </div>
           {data.mq5_compensation.map((m) => (
             <div key={m.device_id} className="row small" style={{ gap: 8 }}>
@@ -72,7 +71,7 @@ export function ComfortDigestCard() {
               </span>
               <div className="spacer" />
               <span className="pill neutral-pill">
-                {m.calibrated ? `R² ${m.drift_explained_pct}%` : (ro ? "Calibrare" : "Learning")}
+                {m.calibrated ? `R² ${m.drift_explained_pct}%` : (pick(lang, "Learning", "Calibrare", "Lernt"))}
               </span>
             </div>
           ))}

@@ -34,7 +34,7 @@ import { SeismicCard } from "../components/SeismicCard";
 import { SpreadOverlayCard } from "../components/SpreadOverlayCard";
 import { StatusPill } from "../components/StatusPill";
 import { WaterImpactCard } from "../components/WaterImpactCard";
-import { useT } from "../i18n";
+import { pick, useT } from "../i18n";
 import { isAudioMuted, playAlertChime, setAudioMuted } from "../lib/audioAlerts";
 import { fmtNumber } from "../lib/format";
 import { buildZoneNames, hazardLabel, triangulationMethodLabel, zoneLabel } from "../lib/labels";
@@ -42,7 +42,6 @@ import { fmtClock } from "../lib/time";
 
 export function DispatchView() {
   const { t, lang } = useT();
-  const ro = lang === "ro";
   const building = useBuilding();
   const incidents = useIncidents(true);
   const incident = (incidents.data ?? [])[0] ?? null;
@@ -129,8 +128,8 @@ export function DispatchView() {
           title="Shortcut: F"
         >
           {focusMode
-            ? (ro ? "Ieși din Mod Focus (F)" : "Exit Focus Mode (F)")
-            : (ro ? "Mod Focus Dispecer (F)" : "Dispatcher Focus Mode (F)")}
+            ? (pick(lang, "Exit Focus Mode (F)", "Ieși din Mod Focus (F)", "Fokusmodus beenden (F)"))
+            : (pick(lang, "Dispatcher Focus Mode (F)", "Mod Focus Dispecer (F)", "Disponenten-Fokusmodus (F)"))}
         </button>
         <button
           type="button"
@@ -142,7 +141,7 @@ export function DispatchView() {
           }}
           title="Shortcut: M"
         >
-          {muted ? (ro ? "Audio oprit (M)" : "Audio Muted (M)") : (ro ? "Alerte audio active (M)" : "Audio Alerts On (M)")}
+          {muted ? (pick(lang, "Audio Muted (M)", "Audio oprit (M)", "Ton aus (M)")) : (pick(lang, "Audio Alerts On (M)", "Alerte audio active (M)", "Tonwarnungen an (M)"))}
         </button>
         <div className="spacer" />
         <button
@@ -151,7 +150,7 @@ export function DispatchView() {
           onClick={() => setReportOpen(true)}
           title="Shortcut: R"
         >
-          {ro ? "Raport ISU / PDF (R)" : "ISU / PDF Report (R)"}
+          {pick(lang, "ISU / PDF Report (R)", "Raport ISU / PDF (R)", "Einsatzbericht / PDF (R)")}
         </button>
       </div>
 

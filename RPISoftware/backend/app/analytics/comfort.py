@@ -14,6 +14,10 @@ _MAGNUS_A = 17.625
 _MAGNUS_B = 243.04
 
 
+def _say(lang: str, en: str, ro: str, de: str) -> str:
+    """The advice in `lang` (ro | de, anything else English)."""
+    return {"ro": ro, "de": de}.get(lang, en)
+
 def dew_point_c(temp_c: float, rh_pct: float) -> float:
     """Magnus-Tetens dew point in Celsius."""
     rh = max(1.0, min(100.0, rh_pct))
@@ -98,7 +102,8 @@ def compute_zone_comfort(
             co_ppm=None,
             iaq_score=None,
             iaq_grade="unknown",
-            advice="Nu există date recente de climat." if lang == "ro" else "No recent climate readings.",
+            advice=_say(lang, "No recent climate readings.", "Nu există date recente de climat.",
+                        "Keine aktuellen Klimawerte."),
             data_source="no_data",
         )
 
@@ -122,34 +127,39 @@ def compute_zone_comfort(
     grade = _grade(score)
 
     if risk == "high":
-        advice = (
-            "Risc ridicat de condens și mucegai — aerisiți sau porniți dezumidificarea."
-            if lang == "ro"
-            else "High condensation & mould risk — ventilate or dehumidify this room."
+        advice = _say(
+            lang,
+            "High condensation & mould risk — ventilate or dehumidify this room.",
+            "Risc ridicat de condens și mucegai — aerisiți sau porniți dezumidificarea.",
+            "Hohes Kondensations- und Schimmelrisiko — lüften oder entfeuchten.",
         )
     elif pm2_5 is not None and pm2_5 > 35.0:
-        advice = (
-            "Particule fine (PM2.5) ridicate — aerisiți zona."
-            if lang == "ro"
-            else "Elevated fine particles (PM2.5) — air out the room."
+        advice = _say(
+            lang,
+            "Elevated fine particles (PM2.5) — air out the room.",
+            "Particule fine (PM2.5) ridicate — aerisiți zona.",
+            "Erhöhter Feinstaub (PM2.5) — den Raum lüften.",
         )
     elif risk == "moderate":
-        advice = (
-            "Umiditate ușor crescută — recomandată o aerisire scurtă."
-            if lang == "ro"
-            else "Humidity slightly elevated — brief ventilation recommended."
+        advice = _say(
+            lang,
+            "Humidity slightly elevated — brief ventilation recommended.",
+            "Umiditate ușor crescută — recomandată o aerisire scurtă.",
+            "Luftfeuchtigkeit leicht erhöht — kurzes Lüften empfohlen.",
         )
     elif humidity_pct is not None and humidity_pct < 35.0:
-        advice = (
-            "Aer uscat — umiditatea este sub intervalul de confort (40–60%)."
-            if lang == "ro"
-            else "Dry air — humidity is below the 40–60% comfort band."
+        advice = _say(
+            lang,
+            "Dry air — humidity is below the 40–60% comfort band.",
+            "Aer uscat — umiditatea este sub intervalul de confort (40–60%).",
+            "Trockene Luft — die Luftfeuchtigkeit liegt unter dem Komfortbereich von 40–60 %.",
         )
     else:
-        advice = (
-            "Calitate bună a aerului și risc scăzut de mucegai."
-            if lang == "ro"
-            else "Good indoor air quality and low mould risk."
+        advice = _say(
+            lang,
+            "Good indoor air quality and low mould risk.",
+            "Calitate bună a aerului și risc scăzut de mucegai.",
+            "Gute Raumluftqualität und geringes Schimmelrisiko.",
         )
 
     return ZoneComfortDigest(

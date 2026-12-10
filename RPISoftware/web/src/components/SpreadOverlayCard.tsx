@@ -4,12 +4,12 @@
  * and estimated arrival times (ETA) for neighboring clear zones.
  */
 import { useBuildingSpread } from "../api/intelligenceHooks";
-import { useT } from "../i18n";
+import { pick, useT, type Lang } from "../i18n";
 import { Card } from "./Card";
 
-function fmtEta(seconds: number | null, ro: boolean): string {
+function fmtEta(seconds: number | null, lang: Lang): string {
   if (seconds == null) return "—";
-  if (seconds === 0) return ro ? "Compromisă" : "Compromised";
+  if (seconds === 0) return pick(lang, "Compromised", "Compromisă", "Beeinträchtigt");
   if (seconds < 60) return `~${seconds}s`;
   const m = Math.round(seconds / 60);
   return `~${m} min`;
@@ -17,18 +17,17 @@ function fmtEta(seconds: number | null, ro: boolean): string {
 
 export function SpreadOverlayCard() {
   const { lang } = useT();
-  const ro = lang === "ro";
   const q = useBuildingSpread(true);
   const data = q.data;
 
-  const title = ro ? "Localizare Bayesiană & Prognoză Propagare" : "Bayesian Source Halo & Spread Forecast";
+  const title = pick(lang, "Bayesian Source Halo & Spread Forecast", "Localizare Bayesiană & Prognoză Propagare", "Bayes-Quellenhalo & Ausbreitungsprognose");
   if (q.isError || q.isPending) {
     return (
       <Card title={title}>
         {q.isError ? (
-          <div className="err" role="alert">{ro ? "Nu s-a putut încărca prognoza." : "Could not load the spread forecast."}</div>
+          <div className="err" role="alert">{pick(lang, "Could not load the spread forecast.", "Nu s-a putut încărca prognoza.", "Die Ausbreitungsprognose konnte nicht geladen werden.")}</div>
         ) : (
-          <div className="muted small" role="status">{ro ? "Se încarcă prognoza…" : "Loading spread forecast…"}</div>
+          <div className="muted small" role="status">{pick(lang, "Loading spread forecast…", "Se încarcă prognoza…", "Ausbreitungsprognose wird geladen…")}</div>
         )}
       </Card>
     );
@@ -75,9 +74,7 @@ export function SpreadOverlayCard() {
               {loc.source_label} · {Math.round(loc.confidence * 100)}%
             </div>
             <div className="muted small" style={{ marginBottom: 8 }}>
-              {ro
-                ? `${loc.n_contributors} senzor(i) coroborați · Viteză propagare ~${(data.speed_mps * 60).toFixed(1)} m/min`
-                : `${loc.n_contributors} corroborating sensor(s) · Spread ~${(data.speed_mps * 60).toFixed(1)} m/min`}
+              {pick(lang, `${loc.n_contributors} corroborating sensor(s) · Spread ~${(data.speed_mps * 60).toFixed(1)} m/min`, `${loc.n_contributors} senzor(i) coroborați · Viteză propagare ~${(data.speed_mps * 60).toFixed(1)} m/min`, `${loc.n_contributors} bestätigende(r) Sensor(en) · Ausbreitung ~${(data.speed_mps * 60).toFixed(1)} m/min`)}
             </div>
 
             <div className="stack-xs">
@@ -98,13 +95,13 @@ export function SpreadOverlayCard() {
           </div>
         </div>
       ) : (
-        <div className="muted small">{ro ? "Sursa nu poate fi estimată." : "Source estimate unavailable."}</div>
+        <div className="muted small">{pick(lang, "Source estimate unavailable.", "Sursa nu poate fi estimată.", "Quellenschätzung nicht verfügbar.")}</div>
       )}
 
       {data.forecast.length > 0 && (
         <div style={{ marginTop: 12 }}>
           <div className="panel-label" style={{ marginBottom: 6 }}>
-            {ro ? "Prognoză propagare pe zone" : "Zone Spread ETA"}
+            {pick(lang, "Zone Spread ETA", "Prognoză propagare pe zone", "Ausbreitungsprognose je Bereich")}
           </div>
           <div className="chip-row">
             {data.forecast.map((f) => (
@@ -118,7 +115,7 @@ export function SpreadOverlayCard() {
                       : "neutral-pill"
                 }`}
               >
-                {f.label}: {fmtEta(f.eta_seconds, ro)}
+                {f.label}: {fmtEta(f.eta_seconds, lang)}
               </span>
             ))}
           </div>

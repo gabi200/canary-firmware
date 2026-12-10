@@ -4,9 +4,10 @@ import { useT, type Lang } from "../i18n";
 const OPTIONS: { lang: Lang; name: string }[] = [
   { lang: "ro", name: "Română" },
   { lang: "en", name: "English" },
+  { lang: "de", name: "Deutsch" },
 ];
 
-/** RO / EN segmented switch (Topbar and login page). */
+/** RO / EN / DE segmented switch (Topbar and login page). */
 export function LangToggle() {
   const { lang, setLang, t } = useT();
   return (

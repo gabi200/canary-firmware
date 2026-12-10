@@ -7,20 +7,20 @@
  * ISO 7010 signs carry no words; the caption / tooltip shows the name in the active language.
  */
 
-import { useT, type Lang } from "../i18n";
+import { pick, useT, type Lang } from "../i18n";
 
 const SIGNS = {
-  E002: ["Emergency exit", "Ieșire de urgență"],
-  E004: ["Emergency telephone", "Telefon de urgență"],
-  E007: ["Evacuation assembly point", "Punct de adunare"],
-  P001: ["Prohibited", "Interzis"],
-  P003: ["No open flame", "Interzis focul deschis"],
-  P020: ["Do not use lift in the event of fire", "Nu folosiți liftul în caz de incendiu"],
-  P031: ["Do not alter the state of the switch", "Nu acționați întrerupătorul"],
-  W001: ["Warning", "Atenție, pericol"],
-  W011: ["Slippery surface", "Atenție, suprafață alunecoasă"],
-  W016: ["Toxic material", "Atenție, substanțe toxice"],
-  W021: ["Flammable material", "Atenție, materiale inflamabile"],
+  E002: ["Emergency exit", "Ieșire de urgență", "Notausgang"],
+  E004: ["Emergency telephone", "Telefon de urgență", "Notruftelefon"],
+  E007: ["Evacuation assembly point", "Punct de adunare", "Sammelstelle"],
+  P001: ["Prohibited", "Interzis", "Allgemeines Verbotszeichen"],
+  P003: ["No open flame", "Interzis focul deschis", "Keine offene Flamme"],
+  P020: ["Do not use lift in the event of fire", "Nu folosiți liftul în caz de incendiu", "Aufzug im Brandfall nicht benutzen"],
+  P031: ["Do not alter the state of the switch", "Nu acționați întrerupătorul", "Schalten verboten"],
+  W001: ["Warning", "Atenție, pericol", "Allgemeines Warnzeichen"],
+  W011: ["Slippery surface", "Atenție, suprafață alunecoasă", "Warnung vor Rutschgefahr"],
+  W016: ["Toxic material", "Atenție, substanțe toxice", "Warnung vor giftigen Stoffen"],
+  W021: ["Flammable material", "Atenție, materiale inflamabile", "Warnung vor feuergefährlichen Stoffen"],
 } as const;
 
 export type SignCode = keyof typeof SIGNS;
@@ -59,8 +59,8 @@ export function hazardAdviceSigns(hazard: string): SignCode[] {
 }
 
 export function signName(code: SignCode, lang: Lang): string {
-  const [en, ro] = SIGNS[code];
-  return lang === "ro" ? ro : en;
+  const [en, ro, de] = SIGNS[code];
+  return pick<string>(lang, en, ro, de);
 }
 
 export function SafetySign({

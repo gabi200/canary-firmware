@@ -371,8 +371,10 @@ export interface DemoScenario {
   id: string;
   title_en: string;
   title_ro: string;
+  title_de: string;
   summary_en: string;
   summary_ro: string;
+  summary_de: string;
   severity: "normal" | "warning" | "alarm" | "evacuation";
 }
 

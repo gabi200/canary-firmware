@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { streamIncidentBrief, type BriefStreamDone } from "../api/intelligenceHooks";
 import { useAuth } from "../auth/AuthContext";
-import { useT, type TFn } from "../i18n";
+import { pick, useT, type TFn } from "../i18n";
 import { piLabel } from "../lib/cluster";
 import { fmtClock, fmtDateTime } from "../lib/time";
 import { Card } from "./Card";
@@ -70,12 +70,12 @@ export function IncidentBriefCard({ incidentId }: { incidentId: string }) {
             <div className="row" style={{ gap: 8, flexWrap: "wrap", marginTop: 6 }}>
               {result.verified && (
                 <span className="pill ok-badge">
-                  {lang === "ro" ? "Verificat factual" : "Fact-checked"}
+                  {pick(lang, "Fact-checked", "Verificat factual", "Faktengeprüft")}
                 </span>
               )}
               {result.fallback_reason && (
                 <span className="pill detection" title={result.fallback_reason}>
-                  {lang === "ro" ? "Fallback șablon (verificare)" : "Template fallback (guarded)"}
+                  {pick(lang, "Template fallback (guarded)", "Fallback șablon (verificare)", "Vorlage als Ersatz (geprüft)")}
                 </span>
               )}
               <span className="muted small">

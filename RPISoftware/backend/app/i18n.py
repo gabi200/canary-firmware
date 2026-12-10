@@ -1,10 +1,11 @@
-"""Romanian / English for backend-generated, user-facing text.
+"""Romanian / English / German for backend-generated, user-facing text.
 
-REST: clients send `Accept-Language`; a value starting with `ro` selects Romanian,
-anything else (or none) English (tr). Stored notifications use each recipient's own
+REST: clients send `Accept-Language`; a value starting with `ro` selects Romanian, `de`
+German, anything else (or none) English (tr). German is for REST text (the dashboard);
+notification preferences stay ro | en. Stored notifications use each recipient's own
 preference (user_prefs, default Romanian; translate). WebSocket events stay English.
-Room, floor and flat names are building data, stored in Romanian; English JSON responses
-and English messages carry them in English (app/place_names.py).
+Room, floor and flat names are building data, stored in Romanian; English and German JSON
+responses and messages carry them in that language (app/place_names.py).
 The English source strings are the keys; templated strings are looked up by their
 `str.format` template and formatted after translation, so whole sentences are
 translated, never fragments. Text without a translation passes through unchanged.
@@ -196,16 +197,193 @@ RO: dict[str, str] = {
 }
 
 
+DE: dict[str, str] = {
+    # indicator labels
+    "Air quality": "Luftqualität",
+    "Carbon monoxide": "Kohlenmonoxid",
+    "Combustible gas": "Brennbares Gas",
+    "Comfort": "Komfort",
+    "Occupancy": "Belegung",
+    "Sensor health": "Sensorzustand",
+    "Water leak": "Wasserleck",
+    "Water valve": "Wasserventil",
+    # indicator values
+    "No data": "Keine Daten",
+    "Sensor fault": "Sensorfehler",
+    "Good": "Gut",
+    "Moderate": "Mäßig",
+    "Unhealthy for sensitive groups": "Ungesund für empfindliche Gruppen",
+    "Unhealthy": "Ungesund",
+    "Very unhealthy": "Sehr ungesund",
+    "Hazardous": "Gefährlich",
+    "Particulate alarm": "Feinstaubalarm",
+    "Particulate warning": "Feinstaubwarnung",
+    "AQI {aqi}": "AQI {aqi}",
+    "Safe": "Sicher",
+    "Elevated": "Erhöht",
+    "Dangerous": "Gefährlich",
+    "Warming up": "Wärmt auf",
+    "Comfortable": "Angenehm",
+    "Too cold": "Zu kalt",
+    "Too warm": "Zu warm",
+    "Too dry": "Zu trocken",
+    "Too humid": "Zu feucht",
+    "Occupied": "Belegt",
+    "Empty": "Leer",
+    "Unknown": "Unbekannt",
+    "Online": "Online",
+    "Offline": "Offline",
+    "Stale": "Veraltet",
+    "Weak Wi-Fi": "Schwaches WLAN",
+    "{minutes} min left": "noch {minutes} Min.",
+    "Sensor not ready": "Sensor nicht bereit",
+    "Leak detected": "Leck erkannt",
+    "Leak cleared — inspect": "Leck behoben — prüfen",
+    "No leak": "Kein Leck",
+    "Open": "Offen",
+    "Closed": "Geschlossen",
+    "Shaking": "Erschütterung",
+    "Gas valve": "Gasventil",
+    "Earthquake shaking detected": "Erdbebenerschütterung erkannt",
+    "Drop, cover and hold on. When the shaking stops, check for gas smell and damage.":
+        "Auf den Boden, Deckung suchen, festhalten. Wenn das Beben aufhört, auf Gasgeruch und Schäden prüfen.",
+    # node headlines
+    "Sensor offline": "Sensor offline",
+    "No recent data from the sensor": "Keine aktuellen Daten vom Sensor",
+    "Dangerous carbon monoxide level": "Gefährlicher Kohlenmonoxidwert",
+    "Gas leak detected": "Gasleck erkannt",
+    "Hazardous air: smoke or heavy particulates": "Gefährliche Luft: Rauch oder viel Feinstaub",
+    "Carbon monoxide is elevated": "Kohlenmonoxid ist erhöht",
+    "Gas level is elevated": "Gaswert ist erhöht",
+    "Air quality is unhealthy": "Luftqualität ist ungesund",
+    "Uncomfortable: {conditions}": "Unbehaglich: {conditions}",
+    "Weak Wi-Fi signal": "Schwaches WLAN-Signal",
+    "Sensor warming up": "Sensor wärmt auf",
+    "Air is good": "Die Luft ist gut",
+    "Air quality is moderate": "Luftqualität ist mäßig",
+    "No air quality data yet": "Noch keine Daten zur Luftqualität",
+    "Water leak detected": "Wasserleck erkannt",
+    "Leak cleared — inspect the area": "Leck behoben — Bereich prüfen",
+    "Water supply is shut off": "Wasserzufuhr ist abgesperrt",
+    "Leak sensor not ready": "Lecksensor nicht bereit",
+    # advice
+    "Check the sensor's power and Wi-Fi connection": "Stromversorgung und WLAN-Verbindung des Sensors prüfen",
+    "Move the sensor closer to the Wi-Fi router": "Den Sensor näher an den WLAN-Router stellen",
+    "Leave the area now and call 112": "Den Bereich sofort verlassen und 112 anrufen",
+    "Do not use flames or switches; leave the area and call 112":
+        "Kein offenes Feuer, keine Schalter betätigen; den Bereich verlassen und 112 anrufen",
+    "Check for smoke or fire; if there is a fire, leave and call 112":
+        "Auf Rauch oder Feuer prüfen; bei einem Brand das Gebäude verlassen und 112 anrufen",
+    "Open windows and turn off fuel-burning appliances":
+        "Fenster öffnen und Geräte mit Verbrennung ausschalten",
+    "Ventilate and check the stove and gas connections": "Lüften und Herd sowie Gasanschlüsse prüfen",
+    "Ventilate if the outdoor air is clean, or run an air purifier":
+        "Lüften, wenn die Außenluft sauber ist, oder einen Luftreiniger einschalten",
+    "Have the sensor checked by the installer": "Den Sensor vom Installateur prüfen lassen",
+    "turn up the heating": "die Heizung höher stellen",
+    "cool the room down": "den Raum abkühlen",
+    "use a humidifier": "einen Luftbefeuchter verwenden",
+    "ventilate to lower the humidity": "lüften, um die Luftfeuchtigkeit zu senken",
+    "Water supply was shut off automatically. Fix the leak and dry the sensor, then reopen the valve on the device.":
+        "Die Wasserzufuhr wurde automatisch abgesperrt. Leck beheben und Sensor trocknen, "
+        "dann das Ventil am Gerät wieder öffnen.",
+    "Shut off the water supply and fix the leak": "Wasserzufuhr absperren und das Leck beheben",
+    "Make sure the leak is fixed and the area is dry, then reopen the valve on the device":
+        "Sicherstellen, dass das Leck behoben und der Bereich trocken ist, dann das Ventil am Gerät wieder öffnen",
+    "Reopen the valve on the device when it is safe": "Das Ventil am Gerät wieder öffnen, sobald es sicher ist",
+    "Check that the leak sensor is connected": "Prüfen, ob der Lecksensor angeschlossen ist",
+    # building summary
+    "All clear": "Alles in Ordnung",
+    "No sensors connected": "Keine Sensoren verbunden",
+    # incident titles (building summary headline)
+    "Gas leak": "Gasleck",
+    "Smoke / particulates": "Rauch / Feinstaub",
+    "Earthquake": "Erdbeben",
+    "{hazard} ALARM": "ALARM: {hazard}",
+    "EVACUATE NOW — {hazard}": "SOFORT EVAKUIEREN — {hazard}",
+    "{hazard} escalated": "{hazard} — eskaliert",
+    "{hazard} — all clear": "{hazard} — Entwarnung",
+    "{hazard} — stand down": "{hazard} — Alarm aufgehoben",
+    "normal": "normal",
+    "detection": "Erkennung",
+    "verification": "Überprüfung",
+    # notification bodies (stored per recipient, in their language)
+    "{hazard} detected. Prepare to evacuate. Follow guidance.":
+        "Gefahr erkannt: {hazard}. Bereiten Sie sich auf die Evakuierung vor und folgen Sie den Anweisungen.",
+    "Water leak detected. If a shut-off valve is fitted, it closed automatically. "
+    "Avoid the area and check the unit.":
+        "Wasserleck erkannt. Falls ein Absperrventil eingebaut ist, wurde es automatisch geschlossen. "
+        "Meiden Sie den Bereich und prüfen Sie die Wohnung.",
+    "Smoke or heavy particulates detected. Check for smoke or fire and ventilate if safe. "
+    "If there is a fire, leave and call 112.":
+        "Rauch oder viel Feinstaub erkannt. Prüfen Sie auf Rauch oder Feuer und lüften Sie, wenn es sicher ist. "
+        "Bei einem Brand verlassen Sie das Gebäude und rufen 112 an.",
+    "Earthquake shaking detected across the building. Drop, cover and hold on. "
+    "When the shaking stops, use the stairs, not the lift, and leave if there is damage. "
+    "Gas may have been shut off as a precaution.":
+        "Erdbebenerschütterung im ganzen Gebäude erkannt. Auf den Boden, Deckung suchen, festhalten. "
+        "Wenn das Beben aufhört, die Treppe statt des Aufzugs nehmen und bei Schäden das Gebäude verlassen. "
+        "Das Gas wurde möglicherweise vorsorglich abgesperrt.",
+    "The earthquake incident was closed by the building manager. "
+    "Gas stays off until it is checked and reopened on site.":
+        "Der Erdbebenvorfall wurde von der Hausverwaltung geschlossen. "
+        "Das Gas bleibt abgesperrt, bis es vor Ort geprüft und wieder geöffnet wird.",
+    "Evacuate via the safe route to the assembly point. Check in when safe.":
+        "Evakuieren Sie über den sicheren Weg zur Sammelstelle. Melden Sie sich in der App, sobald Sie in Sicherheit sind.",
+    "Earthquake escalated to the monitoring centre. Peak shaking {peak} g across {rooms} rooms.":
+        "Erdbeben an die Leitstelle eskaliert. Maximale Erschütterung {peak} g in {rooms} Räumen.",
+    "Incident escalated to monitoring/emergency partners.":
+        "Vorfall an die Leitstelle und die Notdienste weitergeleitet.",
+    "The hazard has cleared. It is safe to return per instructions.":
+        "Die Gefahr ist vorüber. Sie können gemäß den Anweisungen zurückkehren.",
+    "The leak sensor is dry again. Once the leak is fixed, reopen the shut-off valve if one is fitted.":
+        "Der Lecksensor ist wieder trocken. Sobald das Leck behoben ist, das Absperrventil wieder öffnen, "
+        "falls vorhanden.",
+    "Particulate levels are back to normal.": "Die Feinstaubwerte sind wieder normal.",
+    "The alert was a false alarm. No action needed.": "Die Warnung war ein Fehlalarm. Nichts zu tun.",
+    "Incident is now in state {state}.": "Der Vorfall ist jetzt im Status: {state}.",
+    "alarm": "Alarm",
+    "escalation": "Eskalation",
+    "evacuation": "Evakuierung",
+    "resolution": "behoben",
+    "false_alarm": "Fehlalarm",
+    # incident brief template (app.ai.brief): sentences, then the words put into them
+    "{hazard} in {zone} since {time}; state: {state}, severity: {severity}.":
+        "{hazard} in {zone} seit {time}; Status: {state}, Schweregrad: {severity}.",
+    "Estimated source: {zone}, confidence {confidence}%.": "Geschätzte Quelle: {zone}, Konfidenz {confidence} %.",
+    "The sensor pattern resembles {signature}.": "Das Sensormuster ähnelt {signature}.",
+    "People present (estimate): {present_estimate}; confirmed safe: {confirmed_safe}; "
+    "need help: {need_help}; unaccounted: {unaccounted}.":
+        "Anwesende Personen (Schätzung): {present_estimate}; bestätigt in Sicherheit: {confirmed_safe}; "
+        "brauchen Hilfe: {need_help}; nicht gemeldet: {unaccounted}.",
+    "an unknown zone": "einem unbekannten Bereich",
+    "false alarm": "Fehlalarm",
+    "info": "Info",
+    "warning": "Warnung",
+    "critical": "kritisch",
+    "a smouldering fire": "einem Schwelbrand",
+    "a flaming fire": "einem offenen Feuer",
+    "a gas leak": "einem Gasleck",
+    "steam": "Dampf",
+    "cooking fumes": "Kochdunst",
+    "an aerosol spray": "einem Aerosolspray",
+}
+
+
+_CATALOGS: dict[str, dict[str, str]] = {"ro": RO, "de": DE}
+
+
 def language(accept_language: str | None) -> str:
-    """`ro` when the header starts with `ro` (e.g. `ro`, `ro-RO,en;q=0.5`), else `en`."""
-    return "ro" if (accept_language or "").strip().lower().startswith("ro") else "en"
+    """`ro` / `de` when the header starts with it (e.g. `ro`, `de-DE,en;q=0.5`), else `en`."""
+    value = (accept_language or "").strip().lower()
+    return next((lang for lang in _CATALOGS if value.startswith(lang)), "en")
 
 
 def translate(lang: str, text: str, **values: object) -> str:
-    """`text` in `lang` (ro | en), then formatted with `values`."""
-    template = RO.get(text, text) if lang == "ro" else text
-    if values and lang == "en":  # "Smoke in Bucătărie" -> "Smoke in Kitchen"
-        values = {k: place_names.english(v) if isinstance(v, str) else v for k, v in values.items()}
+    """`text` in `lang` (ro | en | de), then formatted with `values`."""
+    template = _CATALOGS[lang].get(text, text) if lang in _CATALOGS else text
+    if values and lang in place_names.LANGUAGES:  # "Smoke in Bucătărie" -> "Smoke in Kitchen"
+        values = {k: place_names.localize(v, lang) if isinstance(v, str) else v for k, v in values.items()}
     return template.format(**values) if values else template
 
 
@@ -215,7 +393,7 @@ def tr(text: str, **values: object) -> str:
 
 
 def current_language() -> str:
-    """The current request's language (ro | en), for text written elsewhere (e.g. on the AI node)."""
+    """The current request's language (ro | en | de), for text written elsewhere (e.g. on the AI node)."""
     return _lang.get()
 
 
@@ -232,13 +410,13 @@ class LanguageMiddleware:
         lang = language(Headers(scope=scope).get("accept-language"))
         token = _lang.set(lang)
         try:
-            await self.app(scope, receive, _english_places(send) if lang == "en" else send)
+            await self.app(scope, receive, _localized_places(send, lang) if lang in place_names.LANGUAGES else send)
         finally:
             _lang.reset(token)
 
 
-def _english_places(send: Send) -> Send:
-    """`send` with the place names of a JSON response in English (place_names.english).
+def _localized_places(send: Send, lang: str) -> Send:
+    """`send` with the place names of a JSON response in `lang` (place_names.localize).
     The JSON body is held until it is complete; other responses pass straight through."""
     start: Message | None = None
     chunks: list[bytes] = []
@@ -255,7 +433,7 @@ def _english_places(send: Send) -> Send:
             chunks.append(message.get("body", b""))
             if message.get("more_body"):
                 return
-            body = place_names.english(b"".join(chunks).decode("utf-8")).encode("utf-8")
+            body = place_names.localize(b"".join(chunks).decode("utf-8"), lang).encode("utf-8")
             MutableHeaders(scope=start)["content-length"] = str(len(body))
             await send(start)
             await send({"type": "http.response.body", "body": body})

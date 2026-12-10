@@ -4,50 +4,47 @@
  * and the critical signal of a sensor going offline right after detecting presence.
  */
 import { useRescuePriority } from "../api/intelligenceHooks";
-import { useT } from "../i18n";
+import { pick, useT, type Lang } from "../i18n";
 import { Card } from "./Card";
 
-function formatReason(reason: string, ro: boolean, hasZone: boolean): string {
-  const unit = hasZone ? (ro ? " (locuință)" : " (unit)") : "";
+function formatReason(reason: string, lang: Lang, hasZone: boolean): string {
+  const unit = hasZone ? (pick(lang, " (unit)", " (locuință)", " (Wohnung)")) : "";
   if (reason === "node_offline_after_presence") {
-    return ro ? "Senzor căzut după detectare prezență" : "Node went offline after presence";
+    return pick(lang, "Node went offline after presence", "Senzor căzut după detectare prezență", "Knoten nach erkannter Anwesenheit offline");
   }
-  if (reason === "recent_presence") return ro ? "Prezență recentă radar/Wi-Fi" : "Recent radar/Wi-Fi presence";
-  if (reason === "last_known_presence") return ro ? "Ultima prezență cunoscută" : "Last known presence";
+  if (reason === "recent_presence") return pick(lang, "Recent radar/Wi-Fi presence", "Prezență recentă radar/Wi-Fi", "Kürzliche Anwesenheit (Radar/WLAN)");
+  if (reason === "last_known_presence") return pick(lang, "Last known presence", "Ultima prezență cunoscută", "Zuletzt bekannte Anwesenheit");
   if (reason.startsWith("needs_help:")) {
     const n = reason.split(":")[1];
-    return ro ? `${n} solicită ajutor${unit}` : `${n} ${n === "1" ? "needs" : "need"} help${unit}`;
+    return pick(lang, `${n} ${n === "1" ? "needs" : "need"} help${unit}`, `${n} solicită ajutor${unit}`, `${n} ${n === "1" ? "braucht" : "brauchen"} Hilfe${unit}`);
   }
   if (reason.startsWith("unaccounted:")) {
     const n = reason.split(":")[1];
-    return ro ? `${n} fără răspuns${unit}` : `${n} without a response${unit}`;
+    return pick(lang, `${n} without a response${unit}`, `${n} fără răspuns${unit}`, `${n} ohne Antwort${unit}`);
   }
   if (reason.startsWith("hazard:")) {
-    return `${ro ? "Pericol" : "Hazard"}: ${reason.split(":")[1]}`;
+    return `${pick(lang, "Hazard", "Pericol", "Gefahr")}: ${reason.split(":")[1]}`;
   }
   if (reason.startsWith("spread_eta:")) {
-    return `${ro ? "Propagare estimată" : "Spread ETA"}: ${reason.split(":")[1]}`;
+    return `${pick(lang, "Spread ETA", "Propagare estimată", "Geschätzte Ausbreitung")}: ${reason.split(":")[1]}`;
   }
   return reason;
 }
 
 export function RescuePriorityCard() {
   const { lang } = useT();
-  const ro = lang === "ro";
   const q = useRescuePriority(true);
   const items = q.data?.priorities ?? [];
 
   return (
-    <Card title={ro ? "Ordine prioritate salvare (ISU)" : "Ranked Rescue Priority Queue"}>
+    <Card title={pick(lang, "Ranked Rescue Priority Queue", "Ordine prioritate salvare (ISU)", "Rangliste der Rettungspriorität")}>
       {q.isError ? (
-        <div className="err" role="alert">{ro ? "Nu s-au putut încărca prioritățile." : "Could not load rescue priorities."}</div>
+        <div className="err" role="alert">{pick(lang, "Could not load rescue priorities.", "Nu s-au putut încărca prioritățile.", "Rettungsprioritäten konnten nicht geladen werden.")}</div>
       ) : q.isPending ? (
-        <div className="muted small" role="status">{ro ? "Se încarcă prioritățile…" : "Loading rescue priorities…"}</div>
+        <div className="muted small" role="status">{pick(lang, "Loading rescue priorities…", "Se încarcă prioritățile…", "Rettungsprioritäten werden geladen…")}</div>
       ) : items.length === 0 ? (
         <div className="muted small">
-          {ro
-            ? "Nicio zonă nu necesită prioritizare de salvare în acest moment."
-            : "No zones currently flagged for rescue prioritization."}
+          {pick(lang, "No zones currently flagged for rescue prioritization.", "Nicio zonă nu necesită prioritizare de salvare în acest moment.", "Derzeit ist kein Bereich für eine Rettungspriorisierung markiert.")}
         </div>
       ) : (
         <div className="stack-sm">
@@ -57,17 +54,17 @@ export function RescuePriorityCard() {
                 <span className={`rank-badge urgency-${item.urgency}`}>#{item.rank}</span>
                 <div className="grow">
                   <div style={{ fontWeight: 600 }}>
-                    {item.zone_id === null && ro ? "Locație necunoscută" : item.label}
+                    {item.zone_id === null ? pick(lang, item.label, "Locație necunoscută", "Unbekannter Ort") : item.label}
                     {item.offline_after_presence && (
                       <span className="pill alarm" style={{ marginLeft: 8 }}>
-                        {ro ? "OFFLINE DUPĂ PREZENȚĂ" : "OFFLINE AFTER PRESENCE"}
+                        {pick(lang, "OFFLINE AFTER PRESENCE", "OFFLINE DUPĂ PREZENȚĂ", "OFFLINE NACH ANWESENHEIT")}
                       </span>
                     )}
                   </div>
                   <div className="muted small" style={{ marginTop: 2 }}>
-                    {item.reasons.map((r) => formatReason(r, ro, item.zone_id !== null)).join(" · ")}
+                    {item.reasons.map((r) => formatReason(r, lang, item.zone_id !== null)).join(" · ")}
                     {item.occupancy_estimate != null && (
-                      <> · {ro ? "Prezență estimată" : "Estimated occupancy"}: {item.occupancy_estimate}</>
+                      <> · {pick(lang, "Estimated occupancy", "Prezență estimată", "Geschätzte Belegung")}: {item.occupancy_estimate}</>
                     )}
                   </div>
                 </div>
@@ -76,7 +73,7 @@ export function RescuePriorityCard() {
                     {item.zone_id === null ? item.needs_help + item.unaccounted : `${item.priority_score}/100`}
                   </div>
                   <div className="muted small">
-                    {item.zone_id === null ? (ro ? "Persoane" : "People") : item.urgency.toUpperCase()}
+                    {item.zone_id === null ? (pick(lang, "People", "Persoane", "Personen")) : item.urgency.toUpperCase()}
                   </div>
                 </div>
               </div>

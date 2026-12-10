@@ -6,7 +6,7 @@
 import { useState, type FormEvent } from "react";
 
 import { useAskHub } from "../api/intelligenceHooks";
-import { useT } from "../i18n";
+import { pick, useT } from "../i18n";
 import { Card } from "./Card";
 
 const DEFAULT_SUGGESTIONS = {
@@ -22,6 +22,12 @@ const DEFAULT_SUGGESTIONS = {
     "Câte persoane sunt încă neconfirmate?",
     "Care sunt cele mai mari valori de gaz, CO și fum?",
   ],
+  de: [
+    "Welche Sensoren sind gerade offline oder veraltet?",
+    "Wo ist die geschätzte Gefahrenquelle und warum?",
+    "Wie viele Personen sind noch nicht gemeldet?",
+    "Was sind die höchsten Gas-, CO- und Rauchwerte?",
+  ],
 };
 
 export function AskHubCard({ incidentId }: { incidentId?: string | null }) {
@@ -29,7 +35,7 @@ export function AskHubCard({ incidentId }: { incidentId?: string | null }) {
   const [question, setQuestion] = useState("");
   const ask = useAskHub();
 
-  const suggestions = ask.data?.suggested_questions ?? DEFAULT_SUGGESTIONS[lang === "ro" ? "ro" : "en"];
+  const suggestions = ask.data?.suggested_questions ?? DEFAULT_SUGGESTIONS[lang];
 
   function submit(q: string) {
     const trimmed = q.trim();
@@ -44,22 +50,23 @@ export function AskHubCard({ incidentId }: { incidentId?: string | null }) {
   }
 
   return (
-    <Card title={lang === "ro" ? "Întreabă Hub-ul (AI local verificat)" : "Ask the Hub (Grounded Local AI)"}>
+    <Card title={pick(lang, "Ask the Hub (Grounded Local AI)", "Întreabă Hub-ul (AI local verificat)", "Den Hub fragen (lokale KI, faktengeprüft)")}>
       <form onSubmit={onSubmit} className="row" style={{ gap: 8 }}>
         <input
           type="text"
           className="input grow"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder={
-            lang === "ro"
-              ? "Ex: Ce senzori sunt offline? Unde e sursa?"
-              : "e.g. Which sensors are offline? Why Apt 12?"
-          }
+          placeholder={pick(
+            lang,
+            "e.g. Which sensors are offline? Why Apt 12?",
+            "Ex: Ce senzori sunt offline? Unde e sursa?",
+            "z. B. Welche Sensoren sind offline? Warum Whg. 12?",
+          )}
           aria-label="Ask the Hub"
         />
         <button type="submit" className="btn primary" disabled={ask.isPending || question.trim().length < 2}>
-          {ask.isPending ? (lang === "ro" ? "Caut..." : "Asking...") : (lang === "ro" ? "Întreabă" : "Ask")}
+          {ask.isPending ? pick(lang, "Asking...", "Caut...", "Wird gefragt...") : pick(lang, "Ask", "Întreabă", "Fragen")}
         </button>
       </form>
 
@@ -89,8 +96,8 @@ export function AskHubCard({ incidentId }: { incidentId?: string | null }) {
           <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
             <span className="pill ok-badge">
               {ask.data.source === "llm"
-                ? (lang === "ro" ? "LLM local · Verificat" : "Local LLM · Verified")
-                : (lang === "ro" ? "Date directe din Hub" : "Direct Hub Facts")}
+                ? pick(lang, "Local LLM · Verified", "LLM local · Verificat", "Lokales LLM · Geprüft")
+                : pick(lang, "Direct Hub Facts", "Date directe din Hub", "Direkte Hub-Fakten")}
             </span>
             {ask.data.citations.map((c, idx) => (
               <span key={`${c.kind}-${c.id}-${idx}`} className="pill neutral-pill">

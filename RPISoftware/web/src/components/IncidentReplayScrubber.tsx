@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 
 import { useIncidentReplay } from "../api/intelligenceHooks";
-import { useT } from "../i18n";
+import { pick, useT } from "../i18n";
 import { fmtClock } from "../lib/time";
 import { Card } from "./Card";
 
@@ -17,7 +17,6 @@ export function IncidentReplayScrubber({
   zoneNames: Map<string, string>;
 }) {
   const { lang } = useT();
-  const ro = lang === "ro";
   const q = useIncidentReplay(incidentId);
   const frames = q.data?.frames ?? [];
   const [idx, setIdx] = useState(0);
@@ -46,7 +45,7 @@ export function IncidentReplayScrubber({
   const frame = frames[Math.min(idx, frames.length - 1)];
 
   return (
-    <Card title={ro ? "Reluare incident (Scrubber cronologic)" : "Incident Replay Scrubber"}>
+    <Card title={pick(lang, "Incident Replay Scrubber", "Reluare incident (Scrubber cronologic)", "Vorfallwiedergabe (Zeitleiste)")}>
       <div className="row" style={{ gap: 10, alignItems: "center", marginBottom: 10 }}>
         <button
           type="button"
@@ -56,7 +55,7 @@ export function IncidentReplayScrubber({
             setPlaying((p) => !p);
           }}
         >
-          {playing ? (ro ? "Pauză" : "Pause") : (ro ? "Redă" : "Play")}
+          {playing ? (pick(lang, "Pause", "Pauză", "Pause")) : (pick(lang, "Play", "Redă", "Abspielen"))}
         </button>
         <input
           type="range"
@@ -80,7 +79,7 @@ export function IncidentReplayScrubber({
           <span className={`pill ${frame.incident_state}`}>{frame.incident_state}</span>
           {frame.source_zone_id && (
             <span className="small">
-              {ro ? "Sursă" : "Source"}:{" "}
+              {pick(lang, "Source", "Sursă", "Quelle")}:{" "}
               <strong>{zoneNames.get(frame.source_zone_id) ?? frame.source_zone_id}</strong> (
               {Math.round(frame.confidence * 100)}%, ±{frame.uncertainty_radius_m} m)
             </span>

@@ -8,12 +8,11 @@ import { useState } from "react";
 import { useMlSummary, useSubmitMlFeedback, type MlAssessmentComparison } from "../api/intelligenceHooks";
 import { useAuth } from "../auth/AuthContext";
 import { config } from "../config";
-import { useT } from "../i18n";
+import { pick, useT } from "../i18n";
 import { Card } from "./Card";
 
 export function MlFeedbackPanel() {
   const { lang } = useT();
-  const ro = lang === "ro";
   const { buildingId, token } = useAuth();
   const q = useMlSummary();
   const submit = useSubmitMlFeedback();
@@ -47,20 +46,20 @@ export function MlFeedbackPanel() {
 
   return (
     <div className="stack-md">
-      <Card title={ro ? "Modele ML în paralel (Reguli vs RF vs GBT)" : "Shadow ML Models (Rules vs Random Forest vs GBT)"}>
+      <Card title={pick(lang, "Shadow ML Models (Rules vs Random Forest vs GBT)", "Modele ML în paralel (Reguli vs RF vs GBT)", "ML-Schattenmodelle (Regeln vs. Random Forest vs. GBT)")}>
         <div className="grid cols-3" style={{ gap: 10, marginBottom: 12 }}>
           <div className="well">
-            <div className="muted small">{ro ? "Etichete colectate" : "Labeled Feedback"}</div>
+            <div className="muted small">{pick(lang, "Labeled Feedback", "Etichete colectate", "Gesammelte Labels")}</div>
             <div style={{ fontSize: 22, fontWeight: 700 }}>{stats?.total_feedback ?? 0}</div>
           </div>
           <div className="well">
-            <div className="muted small">{ro ? "Acord Reguli ↔ ML" : "Rules ↔ ML Agreement"}</div>
+            <div className="muted small">{pick(lang, "Rules ↔ ML Agreement", "Acord Reguli ↔ ML", "Übereinstimmung Regeln ↔ ML")}</div>
             <div style={{ fontSize: 22, fontWeight: 700 }}>
               {stats?.rules_vs_ml_agreement != null ? `${Math.round(stats.rules_vs_ml_agreement * 100)}%` : "—"}
             </div>
           </div>
           <div className="well">
-            <div className="muted small">{ro ? "Modele disponibile" : "Available Models"}</div>
+            <div className="muted small">{pick(lang, "Available Models", "Modele disponibile", "Verfügbare Modelle")}</div>
             <div className="small mono" style={{ marginTop: 4 }}>
               RF: {data?.models.rf ?? "off"} · GBT: {data?.models.gbt ?? "off"}
             </div>
@@ -68,9 +67,9 @@ export function MlFeedbackPanel() {
         </div>
 
         {q.isError ? (
-          <div className="err" role="alert">{ro ? "Evaluările nu s-au putut încărca." : "Could not load assessments."}</div>
+          <div className="err" role="alert">{pick(lang, "Could not load assessments.", "Evaluările nu s-au putut încărca.", "Bewertungen konnten nicht geladen werden.")}</div>
         ) : q.isPending ? (
-          <div className="muted small" role="status">{ro ? "Se încarcă evaluările…" : "Loading assessments…"}</div>
+          <div className="muted small" role="status">{pick(lang, "Loading assessments…", "Se încarcă evaluările…", "Bewertungen werden geladen…")}</div>
         ) : (data?.recent_assessments.length ?? 0) > 0 ? (
           <div className="stack-xs">
             {data!.recent_assessments.map((a) => (
@@ -91,25 +90,23 @@ export function MlFeedbackPanel() {
                     setSelection({ buildingId, assessment: a });
                   }}
                 >
-                  {ro ? "Etichetează" : "Label"}
+                  {pick(lang, "Label", "Etichetează", "Labeln")}
                 </button>
               </div>
             ))}
           </div>
         ) : (
           <div className="muted small">
-            {ro
-              ? "Nicio evaluare de semnătură recentă. Declanșează un scenariu din Regizorul Demo pentru a compara modelele."
-              : "No recent signature assessments yet. Trigger a Demo Director scenario to compare Rules vs RF vs GBT."}
+            {pick(lang, "No recent signature assessments yet. Trigger a Demo Director scenario to compare Rules vs RF vs GBT.", "Nicio evaluare de semnătură recentă. Declanșează un scenariu din Regizorul Demo pentru a compara modelele.", "Noch keine aktuellen Signaturbewertungen. Lösen Sie ein Szenario in der Demo-Regie aus, um Regeln, RF und GBT zu vergleichen.")}
           </div>
         )}
       </Card>
 
-      <Card title={ro ? "Învățare activă (Feedback operator)" : "Active Learning (Operator Ground-Truth Label)"}>
+      <Card title={pick(lang, "Active Learning (Operator Ground-Truth Label)", "Învățare activă (Feedback operator)", "Aktives Lernen (Label durch Bediener)")}>
         <div className="muted small" style={{ marginBottom: 8 }}>
           {selected
-            ? <>{ro ? "Incident selectat" : "Selected incident"}: <span className="mono">{selected.incident_id}</span> · #{selected.id}</>
-            : ro ? "Selectează o evaluare pentru a adăuga o etichetă." : "Select an assessment to add a label."}
+            ? <>{pick(lang, "Selected incident", "Incident selectat", "Ausgewählter Vorfall")}: <span className="mono">{selected.incident_id}</span> · #{selected.id}</>
+            : pick(lang, "Select an assessment to add a label.", "Selectează o evaluare pentru a adăuga o etichetă.", "Wählen Sie eine Bewertung aus, um ein Label hinzuzufügen.")}
         </div>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <select
@@ -131,7 +128,7 @@ export function MlFeedbackPanel() {
             className="input grow"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={ro ? "Notă opțională (ex: pâine prăjită în Ap. 12)" : "Optional note (e.g. burnt toast in Ap. 12)"}
+            placeholder={pick(lang, "Optional note (e.g. burnt toast in Ap. 12)", "Notă opțională (ex: pâine prăjită în Ap. 12)", "Optionale Notiz (z. B. verbrannter Toast in Whg. 12)")}
           />
           <button
             type="button"
@@ -149,23 +146,23 @@ export function MlFeedbackPanel() {
               );
             }}
           >
-            {ro ? "Salvează eticheta" : "Save Label"}
+            {pick(lang, "Save Label", "Salvează eticheta", "Label speichern")}
           </button>
           <button type="button" className="btn" disabled={exportStatus === "pending"} onClick={() => void downloadDataset()}>
-            {ro ? "Exportă dataset JSON" : "Export JSON Dataset"}
+            {pick(lang, "Export JSON Dataset", "Exportă dataset JSON", "JSON-Datensatz exportieren")}
           </button>
         </div>
         {selected && submit.isError && (
-          <div className="err" role="alert">{ro ? "Eticheta nu a putut fi salvată." : "Could not save the label."}</div>
+          <div className="err" role="alert">{pick(lang, "Could not save the label.", "Eticheta nu a putut fi salvată.", "Das Label konnte nicht gespeichert werden.")}</div>
         )}
         {selected && submit.isSuccess && (
-          <div className="muted small" role="status">{ro ? "Etichetă salvată." : "Label saved."}</div>
+          <div className="muted small" role="status">{pick(lang, "Label saved.", "Etichetă salvată.", "Label gespeichert.")}</div>
         )}
         {exportStatus === "error" && (
-          <div className="err" role="alert">{ro ? "Exportul nu a reușit." : "Dataset export failed."}</div>
+          <div className="err" role="alert">{pick(lang, "Dataset export failed.", "Exportul nu a reușit.", "Export des Datensatzes fehlgeschlagen.")}</div>
         )}
         {exportStatus === "success" && (
-          <div className="muted small" role="status">{ro ? "Descărcarea a început." : "Dataset download started."}</div>
+          <div className="muted small" role="status">{pick(lang, "Dataset download started.", "Descărcarea a început.", "Download des Datensatzes gestartet.")}</div>
         )}
       </Card>
     </div>
