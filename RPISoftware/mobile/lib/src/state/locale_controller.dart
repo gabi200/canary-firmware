@@ -5,11 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../i18n.dart';
 import '../services/storage.dart';
 
-/// Language used until the user picks one: Romanian when the device's preferred
-/// language is Romanian, English otherwise.
+/// Language used until the user picks one: the device's preferred language when
+/// the app ships it, English otherwise.
 String deviceLanguageCode([List<Locale>? deviceLocales]) {
   final locales = deviceLocales ?? PlatformDispatcher.instance.locales;
-  return locales.isNotEmpty && locales.first.languageCode == 'ro' ? 'ro' : 'en';
+  final code = locales.isEmpty ? null : locales.first.languageCode;
+  return supportedLanguageCodes.contains(code) ? code! : 'en';
 }
 
 /// The persisted choice when there is a valid one, else the device default.
@@ -20,7 +21,7 @@ String initialLanguageCode(Storage storage, [List<Locale>? deviceLocales]) {
       : deviceLanguageCode(deviceLocales);
 }
 
-/// The app language (RO / EN). Drives MaterialApp.locale, the REST client's
+/// The app language (RO / EN / DE). Drives MaterialApp.locale, the REST client's
 /// Accept-Language header and local notification text; persisted only once the
 /// user picks one, so until then the device language keeps deciding.
 class LocaleController extends StateNotifier<Locale> {

@@ -220,5 +220,20 @@ void main() {
       {'language': 'en'},
     ]);
     expect(find.text('My rooms'), findsOneWidget, reason: 'a 422 changes nothing in the app');
+
+    // The hub has no German: German asks for English notifications, never "de" (422).
+    await container.read(localeProvider.notifier).setLanguage('de');
+    await settle(tester);
+    await container.read(localeProvider.notifier).setLanguage('ro');
+    await settle(tester);
+    await container.read(localeProvider.notifier).setLanguage('de');
+    await settle(tester);
+    expect(hub.calls('PATCH', '/api/v1/me').map((r) => r.data), [
+      {'language': 'ro'},
+      {'language': 'en'},
+      {'language': 'ro'},
+      {'language': 'en'},
+    ]);
+    expect(find.text('Ihre Wohnung wird überwacht'), findsOneWidget);
   });
 }

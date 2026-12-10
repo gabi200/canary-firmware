@@ -4,10 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../i18n.dart';
 import '../../state/providers.dart';
 
-/// Compact RO / EN switch. Segment labels are language codes and their spoken
-/// names are endonyms ("Română", "English"), so they are not translated.
+/// RO / EN / DE switch. Segment labels are language codes, or endonyms
+/// ("Română", "English", "Deutsch") when [expanded]; spoken names are always
+/// endonyms, so none of it is translated.
 class LanguageToggle extends ConsumerWidget {
-  const LanguageToggle({super.key});
+  const LanguageToggle({super.key, this.expanded = false});
+
+  /// Full width with endonym labels (Settings); compact codes otherwise (app bar).
+  final bool expanded;
+
+  static const _endonyms = {'ro': 'Română', 'en': 'English', 'de': 'Deutsch'};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -17,10 +23,14 @@ class LanguageToggle extends ConsumerWidget {
       label: context.l10n.language,
       child: SegmentedButton<String>(
         showSelectedIcon: false,
-        style: const ButtonStyle(visualDensity: VisualDensity.compact),
-        segments: const [
-          ButtonSegment(value: 'ro', label: Text('RO', semanticsLabel: 'Română'), tooltip: 'Română'),
-          ButtonSegment(value: 'en', label: Text('EN', semanticsLabel: 'English'), tooltip: 'English'),
+        style: expanded ? null : const ButtonStyle(visualDensity: VisualDensity.compact),
+        segments: [
+          for (final MapEntry(key: code, value: name) in _endonyms.entries)
+            ButtonSegment(
+              value: code,
+              label: expanded ? Text(name) : Text(code.toUpperCase(), semanticsLabel: name),
+              tooltip: expanded ? null : name,
+            ),
         ],
         selected: {code},
         onSelectionChanged: (selection) =>

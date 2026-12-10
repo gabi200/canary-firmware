@@ -33,8 +33,9 @@ class ApiException implements Exception {
 }
 
 /// Thin REST client over the Canary backend. Holds the bearer token and injects
-/// it on every request once a session exists, plus `Accept-Language` (ro | en)
-/// from [languageCode] so the hub's analysis text comes back in the app language.
+/// it on every request once a session exists, plus `Accept-Language` (ro | en | de)
+/// from [languageCode] so the hub's analysis text comes back in the app language
+/// (the hub answers English to anything but ro, so German gets English).
 class ApiClient {
   ApiClient({Dio? dio, String Function()? languageCode})
       : _languageCode = languageCode,

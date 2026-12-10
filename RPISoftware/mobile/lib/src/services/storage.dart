@@ -47,7 +47,7 @@ class Storage {
   bool get presenceConsent => _prefs.getBool(_kConsent) ?? false;
   Future<void> setPresenceConsent(bool v) => _prefs.setBool(_kConsent, v);
 
-  // --- language ('ro' | 'en'); null until the user picks one ---
+  // --- language ('ro' | 'en' | 'de'); null until the user picks one ---
   String? get languageCode => _prefs.getString(_kLanguage);
   Future<void> setLanguageCode(String code) => _prefs.setString(_kLanguage, code);
 

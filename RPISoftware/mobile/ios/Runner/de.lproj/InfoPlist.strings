@@ -1,0 +1,2 @@
+/* Leseberechtigung für Health (die App schreibt nie in Health). */
+"NSHealthShareUsageDescription" = "Canary liest nur, ob Sie einen Rollstuhl nutzen, Ihre Gehstabilität und Ihr Audiogramm, um Bedarfe für Ihr Notfallprofil vorzuschlagen. Ohne Ihre Einwilligung wird nichts gespeichert.";

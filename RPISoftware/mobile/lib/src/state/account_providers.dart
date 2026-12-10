@@ -27,11 +27,12 @@ class MeController extends AsyncNotifier<MeProfile?> {
 final meProvider = AsyncNotifierProvider<MeController, MeProfile?>(MeController.new);
 
 /// Tells the hub the app language (`PATCH /me {"language"}`) after login and on
-/// every RO / EN switch, so server-side notifications arrive in that language.
-/// Older hubs answer 404 / 422: ignored, the app works the same.
+/// every language switch, so server-side notifications arrive in that language.
+/// The hub speaks only ro / en, so German asks for English (it would answer 422
+/// and keep sending Romanian). Older hubs answer 404 / 422: ignored.
 final languageSyncProvider = Provider<void>((ref) {
   if (ref.watch(sessionProvider) == null) return;
-  final language = ref.watch(languageCodeProvider);
+  final language = ref.watch(languageCodeProvider.select((code) => code == 'ro' ? 'ro' : 'en'));
   ref.read(apiClientProvider).updateMe({'language': language}).then((_) {}, onError: (Object _) {});
 });
 

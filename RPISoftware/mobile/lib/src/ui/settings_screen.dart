@@ -39,12 +39,13 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const Divider(),
           _SectionHeader(l10n.language),
-          ListTile(
-            leading: const Icon(Icons.translate),
-            // Endonym of the active language, e.g. "Română".
-            title: Text(ref.watch(languageCodeProvider) == 'ro' ? 'Română' : 'English'),
-            subtitle: Text(l10n.languageHint),
-            trailing: const LanguageToggle(),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: SizedBox(width: double.infinity, child: LanguageToggle(expanded: true)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Text(l10n.languageHint, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
           const Divider(),
           _SectionHeader(l10n.appearance),

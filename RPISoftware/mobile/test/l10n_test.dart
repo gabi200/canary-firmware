@@ -57,6 +57,7 @@ Future<void> _settle() async {
 
 final _en = lookupAppLocalizations(const Locale('en'));
 final _ro = lookupAppLocalizations(const Locale('ro'));
+final _de = lookupAppLocalizations(const Locale('de'));
 
 void main() {
   group('ARB catalogs', () {
@@ -70,6 +71,26 @@ void main() {
       expect(keys(ro), keys(en));
       for (final k in keys(ro)) {
         expect((ro[k] as String).trim(), isNotEmpty, reason: k);
+      }
+    });
+
+    test('German translates every English key', () {
+      final en = arb('en');
+      final de = arb('de');
+      expect(keys(de), keys(en));
+      for (final k in keys(de)) {
+        expect((de[k] as String).trim(), isNotEmpty, reason: k);
+      }
+    });
+
+    test('every translation keeps the English placeholders', () {
+      final en = arb('en');
+      Set<String> names(String s) => RegExp(r'\{(\w+)[,}]').allMatches(s).map((m) => m[1]!).toSet();
+      for (final code in ['ro', 'de']) {
+        final other = arb(code);
+        for (final k in keys(en)) {
+          expect(names(other[k] as String), names(en[k] as String), reason: '$code: $k');
+        }
       }
     });
 
@@ -103,6 +124,13 @@ void main() {
       expect(_ro.checkInLabel(CheckInStatus.needsHelp), 'Am nevoie de ajutor');
       expect(_ro.linkMyUnit, 'Conectează-mi apartamentul');
       expect(_ro.checkInSent('x'), 'Confirmare trimisă: x');
+      expect(_de.evacuateNow, 'JETZT EVAKUIEREN');
+      expect(_de.hazardName('combustible_gas'), 'Gasleck');
+      expect(_de.hazardName('seismic'), 'Erdbeben');
+      expect(_de.checkInLabel(CheckInStatus.needsHelp), 'Ich brauche Hilfe');
+      expect(_de.incidentAlert(const Incident(
+              id: 'i', buildingId: 'b', hazardType: 'co', severity: 'critical', state: 'evacuation'))
+          .title, 'JETZT EVAKUIEREN — Kohlenmonoxid');
     });
   });
 
@@ -122,6 +150,13 @@ void main() {
       expect(_ro.sensorsOnline(1, 1), '1 din 1 senzor online');
       expect(_en.sensorsOnline(6, 6), '6 of 6 sensors online');
       expect(_en.activeIncidentCount(1), '1 active incident');
+      expect(_de.checkInsQueued(1), '1 Rückmeldung in der Warteschlange');
+      expect(_de.checkInsQueued(3), '3 Rückmeldungen in der Warteschlange');
+      expect(_de.sensorsOnline(1, 1), '1 von 1 Sensor online');
+      expect(_de.sensorsOnline(5, 6), '5 von 6 Sensoren online');
+      expect(_de.activeIncidentCount(2), '2 aktive Vorfälle');
+      expect(_de.decimal(22.4), '22,4');
+      expect(_de.noReadings(_de.inWindow(60)), 'Keine Messwerte in der letzten Stunde.');
     });
 
     test('relative and clock times use the active locale', () async {
@@ -156,7 +191,8 @@ void main() {
     test('device default: Romanian only when the device prefers Romanian', () {
       expect(deviceLanguageCode(const [Locale('ro', 'RO')]), 'ro');
       expect(deviceLanguageCode(const [Locale('en', 'US'), Locale('ro')]), 'en');
-      expect(deviceLanguageCode(const [Locale('de')]), 'en');
+      expect(deviceLanguageCode(const [Locale('de', 'AT')]), 'de');
+      expect(deviceLanguageCode(const [Locale('fr'), Locale('de')]), 'en');
       expect(deviceLanguageCode(const []), 'en');
     });
 
@@ -235,7 +271,8 @@ void main() {
     });
   });
 
-  testWidgets('onboarding follows the saved language and the RO / EN toggle', (tester) async {
+  testWidgets('onboarding follows the saved language and the RO / EN / DE toggle', (tester) async {
+    phoneView(tester); // the 3-segment toggle in the app bar fits on a 360 dp phone
     final storage = await _storage({'language': 'ro'});
     await tester.pumpWidget(ProviderScope(
       overrides: [storageProvider.overrideWithValue(storage), hubFound(storage)],
@@ -250,5 +287,11 @@ void main() {
     expect(find.text('Link my unit'), findsOneWidget);
     expect(find.text('Username'), findsOneWidget);
     expect(storage.languageCode, 'en');
+
+    await tester.tap(find.text('DE'));
+    await tester.pumpAndSettle();
+    expect(find.text('Meine Wohnung verknüpfen'), findsOneWidget);
+    expect(find.text('Benutzername'), findsOneWidget);
+    expect(storage.languageCode, 'de');
   });
 }

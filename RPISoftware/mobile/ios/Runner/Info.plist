@@ -16,6 +16,7 @@
 	<array>
 		<string>en</string>
 		<string>ro</string>
+		<string>de</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Canary Resident</string>

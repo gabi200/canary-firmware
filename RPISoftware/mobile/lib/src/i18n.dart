@@ -13,7 +13,7 @@ import 'services/api_client.dart';
 export '../l10n/app_localizations.dart';
 
 /// Languages the app ships (lib/l10n/app_<code>.arb).
-const supportedLanguageCodes = {'en', 'ro'};
+const supportedLanguageCodes = {'en', 'ro', 'de'};
 
 extension BuildContextL10n on BuildContext {
   /// Strings for the active app language (set on the MaterialApp, see main.dart).

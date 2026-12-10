@@ -187,6 +187,40 @@ void main() {
     expect(find.text('Schimbă'), findsNWidgets(2));
   });
 
+  testWidgets('switching to German on a 360 dp phone: settings, home and alarm screen', (tester) async {
+    final (storage, hub, overrides) = await _setUp(tester, role: 'resident');
+    await tester.pumpWidget(ProviderScope(overrides: overrides, child: const CanaryApp()));
+    await _pumpFor(tester);
+    await tester.tap(find.byTooltip('Setări'));
+    await _pumpFor(tester);
+
+    await tester.tap(find.text('Deutsch'));
+    await _pumpFor(tester);
+    expect(find.widgetWithText(AppBar, 'Einstellungen'), findsOneWidget);
+    expect(find.text('Bewohner · bld'), findsOneWidget);
+    expect(storage.languageCode, 'de');
+    expect(hub.requests.where((r) => r.path.endsWith('/summary')).last.headers['Accept-Language'], 'de');
+
+    await tester.tap(find.byTooltip('Start')); // the Home tab
+    await _pumpFor(tester);
+    await tester.scrollUntilVisible(find.text('Evakuierungshinweise öffnen'), -200);
+    expect(find.text('JETZT EVAKUIEREN'), findsOneWidget);
+    expect(find.text('Im Gebäude: Bucătărie'), findsWidgets);
+    expect(find.text('Meine Räume'), findsOneWidget);
+
+    await tester.tap(find.text('Evakuierungshinweise öffnen'));
+    await _pumpFor(tester);
+    await tester.scrollUntilVisible(find.text('Wo sind Sie jetzt?'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Wo sind Sie jetzt?'), findsOneWidget);
+    expect(find.text('Woanders im Gebäude'), findsOneWidget);
+    expect(find.text('Benutzen Sie keinen Aufzug, keine Lichtschalter und kein offenes Feuer.'), findsOneWidget);
+    await tester.tap(find.text('Ich bin draußen und sicher'));
+    await _pumpFor(tester);
+    expect(find.text('Rückmeldung gesendet: Ich bin draußen und sicher'), findsOneWidget);
+    expect(find.text('Sie sind: Draußen'), findsOneWidget);
+    expect(tester.takeException(), isNull); // no overflow with the longer German text
+  });
+
   testWidgets('resident home + settings in Romanian, switching to English live', (tester) async {
     final (storage, hub, overrides) = await _setUp(tester, role: 'resident');
     await tester.pumpWidget(ProviderScope(overrides: overrides, child: const CanaryApp()));
@@ -218,7 +252,7 @@ void main() {
     expect(find.text('Locatar · bld'), findsOneWidget);
 
     final summaryCalls = hub.requests.where((r) => r.path.endsWith('/summary')).length;
-    await tester.tap(find.text('EN'));
+    await tester.tap(find.text('English'));
     await _pumpFor(tester);
     expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
     expect(find.text('Resident · bld'), findsOneWidget);

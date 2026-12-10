@@ -47,7 +47,7 @@ void main() {
     }
   });
 
-  for (final language in ['en', 'ro']) {
+  for (final language in ['en', 'ro', 'de']) {
     for (final role in ['resident', 'hoa_manager']) {
       testWidgets('classification stays with $role alarm details in $language',
           (tester) async {
@@ -80,11 +80,14 @@ void main() {
         final classification = find.textContaining('80%');
         await tester.scrollUntilVisible(classification, 120,
             scrollable: find.byType(Scrollable).first);
-        expect(find.textContaining(language == 'en' ? 'Steam' : 'Abur'),
+        expect(find.textContaining(const {'en': 'Steam', 'ro': 'Abur', 'de': 'Dampf'}[language]!),
             findsWidgets);
         expect(
-            find.textContaining(
-                language == 'en' ? 'Evaluation only' : 'Doar pentru evaluare'),
+            find.textContaining(const {
+              'en': 'Evaluation only',
+              'ro': 'Doar pentru evaluare',
+              'de': 'Nur zur Bewertung',
+            }[language]!),
             findsWidgets);
         expect(find.textContaining('90%'), findsWidgets);
         expect(find.textContaining('Humidity evidence'), findsNothing);

@@ -20,6 +20,14 @@ class CareHintCard extends ConsumerWidget {
     final l10n = context.l10n;
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
+    // Large text: the action goes under the question, which keeps its width
+    // (a long label such as "Hinzufügen" would squeeze it to a few letters).
+    final stacked = MediaQuery.textScalerOf(context).scale(16) > 22;
+    final add = OutlinedButton(
+      style: OutlinedButton.styleFrom(minimumSize: const Size(64, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
+      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CareProfilesScreen())),
+      child: Text(l10n.healthAdd),
+    );
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -37,17 +45,12 @@ class CareHintCard extends ConsumerWidget {
                       Text(l10n.careProfileTitle, style: text.titleSmall),
                       const SizedBox(height: 2),
                       Text(l10n.careHintShort, style: text.bodySmall!.copyWith(color: palette.muted)),
+                      if (stacked) ...[const SizedBox(height: 8), add],
                     ],
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(64, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
-                onPressed: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const CareProfilesScreen())),
-                child: Text(l10n.healthAdd),
-              ),
+              if (!stacked) ...[const SizedBox(width: 12), add],
               IconButton(
                 icon: Icon(Icons.close, color: palette.muted, size: 20),
                 tooltip: MaterialLocalizations.of(context).closeButtonTooltip,

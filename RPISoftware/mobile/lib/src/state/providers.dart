@@ -22,7 +22,7 @@ final storageProvider = Provider<Storage>(
   (ref) => throw UnimplementedError('storageProvider must be overridden in main()'),
 );
 
-/// Active app language (RO / EN); see LocaleController for default + persistence.
+/// Active app language (RO / EN / DE); see LocaleController for default + persistence.
 final localeProvider = StateNotifierProvider<LocaleController, Locale>(
   (ref) => LocaleController(ref.watch(storageProvider)),
 );
@@ -32,7 +32,7 @@ final themeModeProvider = StateNotifierProvider<ThemeModeController, ThemeMode>(
   (ref) => ThemeModeController(ref.watch(storageProvider)),
 );
 
-/// 'ro' | 'en'. Providers holding backend text watch/listen to this so they
+/// 'ro' | 'en' | 'de'. Providers holding backend text watch/listen to this so they
 /// refetch in the new language.
 final languageCodeProvider = Provider<String>((ref) => ref.watch(localeProvider).languageCode);
 
