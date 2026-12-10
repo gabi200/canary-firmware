@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { BoxOpenIcon } from "../ui/icons";
 import { AnimatePresence, motion } from "motion/react";
 import type { Dict } from "@/lib/i18n";
@@ -23,6 +23,9 @@ const PLA = [
 type Swatch = (typeof PLA)[number]["value"];
 
 type Part = { name: string; model: string; body: string };
+
+// How far the model can be brought closer or pushed away; 1 is the framing that fits the stage.
+const ZOOM = { min: 0.75, max: 3, step: 1.4 };
 
 // The parts each sensor shows when opened, in the order a visitor would ask about them.
 const ORDER = {
@@ -70,11 +73,74 @@ export function Colours({ t, gl, calm }: { t: Dict; gl: boolean | null; calm: bo
   const [stage, setStage] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const zoomBy = useCallback((f: number) => setZoom((z) => Math.min(ZOOM.max, Math.max(ZOOM.min, z * f))), []);
   const strip = useRef<HTMLDivElement>(null);
   const hex = PLA.find((p) => p.value === swatch)!.hex;
   const parts = c.parts[node] as Record<string, Part>;
   const inside = open && !!gl;
   const part = inside && picked ? (parts[picked] ?? null) : null;
+
+  // Pinching zooms: a trackpad pinch arrives as ctrl + wheel (Chrome, Firefox) or as gesture events (Safari), and
+  // two fingers on a touch screen as two pointers. A plain wheel keeps scrolling the page.
+  useEffect(() => {
+    if (!stage) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoomBy(Math.exp(-e.deltaY * 0.01));
+    };
+    let scale = 1;
+    const gestureStart = (e: Event) => {
+      e.preventDefault();
+      scale = 1;
+    };
+    const gestureChange = (e: Event) => {
+      e.preventDefault();
+      const next = (e as Event & { scale: number }).scale;
+      zoomBy(next / scale);
+      scale = next;
+    };
+    const fingers = new Map<number, [number, number]>();
+    let spread = 0;
+    const apart = () => {
+      const [a, b] = [...fingers.values()];
+      return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    };
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      spread = fingers.size === 2 ? apart() : 0;
+    };
+    const move = (e: PointerEvent) => {
+      if (!fingers.has(e.pointerId)) return;
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fingers.size !== 2 || !spread) return;
+      const now = apart();
+      zoomBy(now / spread);
+      spread = now;
+    };
+    const up = (e: PointerEvent) => {
+      fingers.delete(e.pointerId);
+      spread = 0;
+    };
+    stage.addEventListener("wheel", wheel, { passive: false });
+    stage.addEventListener("gesturestart", gestureStart);
+    stage.addEventListener("gesturechange", gestureChange);
+    stage.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      stage.removeEventListener("wheel", wheel);
+      stage.removeEventListener("gesturestart", gestureStart);
+      stage.removeEventListener("gesturechange", gestureChange);
+      stage.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [stage, zoomBy]);
 
   // A part picked on the model brings its button into view when the row is wider than the screen.
   useEffect(() => {
@@ -105,25 +171,51 @@ export function Colours({ t, gl, calm }: { t: Dict; gl: boolean | null; calm: bo
         {part ? `${part.name}. ${part.model}. ${part.body}` : inside ? c.pick : c.swatches[swatch]}
       </p>
 
-      <Scene3D
-        gl={gl}
-        label={`${c.nodes[node]}, ${c.swatches[swatch]}`}
-        onElement={setStage}
-        className="mx-auto mt-4 h-[clamp(15rem,calc(100dvh-28rem),46rem)] w-full max-w-[72rem] cursor-grab touch-pan-y active:cursor-grabbing"
-        fallback={
-          <div className="wrap mt-8 flex justify-center">
-            <Image
-              src={node === "air" ? "/media/air-photo.webp" : "/media/water-photo.webp"}
-              alt={c.nodes[node]}
-              width={node === "air" ? 1200 : 1000}
-              height={node === "air" ? 706 : 915}
-              className="max-h-[26rem] w-auto mix-blend-multiply"
-            />
+      <div className="relative mx-auto mt-4 w-full max-w-[72rem]">
+        <Scene3D
+          gl={gl}
+          label={`${c.nodes[node]}, ${c.swatches[swatch]}`}
+          onElement={setStage}
+          className="h-[clamp(15rem,calc(100dvh-28rem),46rem)] w-full cursor-grab touch-pan-y active:cursor-grabbing"
+          fallback={
+            <div className="wrap mt-8 flex justify-center">
+              <Image
+                src={node === "air" ? "/media/air-photo.webp" : "/media/water-photo.webp"}
+                alt={c.nodes[node]}
+                width={node === "air" ? 1200 : 1000}
+                height={node === "air" ? 706 : 915}
+                className="max-h-[26rem] w-auto mix-blend-multiply"
+              />
+            </div>
+          }
+        >
+          <ColourScene node={node} color={hex} open={open} calm={calm} zoom={zoom} domElement={stage} picked={picked} onPick={setPicked} />
+        </Scene3D>
+        {gl && (
+          <div className="absolute bottom-2 right-5 flex gap-2 md:right-8">
+            {(
+              [
+                { label: c.zoomOut, f: 1 / ZOOM.step, off: zoom <= ZOOM.min, d: "M5 12h14" },
+                { label: c.zoomIn, f: ZOOM.step, off: zoom >= ZOOM.max, d: "M5 12h14M12 5v14" },
+              ] as const
+            ).map((b) => (
+              <button
+                key={b.label}
+                type="button"
+                aria-label={b.label}
+                title={b.label}
+                disabled={b.off}
+                onClick={() => zoomBy(b.f)}
+                className="grid size-10 place-items-center rounded-full bg-black/[0.055] text-ink transition-[background-color,scale,opacity] duration-150 hover:bg-black/[0.09] active:scale-[0.94] disabled:pointer-events-none disabled:opacity-35"
+              >
+                <svg viewBox="0 0 24 24" className="size-[1.125rem]" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" aria-hidden>
+                  <path d={b.d} />
+                </svg>
+              </button>
+            ))}
           </div>
-        }
-      >
-        <ColourScene node={node} color={hex} open={open} calm={calm} domElement={stage} picked={picked} onPick={setPicked} />
-      </Scene3D>
+        )}
+      </div>
 
       <div className="mt-4 flex flex-col items-center gap-5">
         <div className="wrap flex flex-wrap items-center justify-center gap-3">
@@ -133,6 +225,7 @@ export function Colours({ t, gl, calm }: { t: Dict; gl: boolean | null; calm: bo
             onChange={(v) => {
               setNode(v);
               setPicked(null);
+              setZoom(1);
             }}
             options={[
               { value: "air", label: c.nodes.air },

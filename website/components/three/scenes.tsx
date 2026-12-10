@@ -148,6 +148,7 @@ export function ColourScene({
   color,
   open,
   calm,
+  zoom = 1,
   domElement,
   picked,
   onPick,
@@ -156,6 +157,8 @@ export function ColourScene({
   color: string;
   open: boolean;
   calm: boolean;
+  /** Above 1 brings the case closer, below 1 pushes it away; the camera eases there. */
+  zoom?: number;
   domElement: HTMLElement | null;
   picked: string | null;
   onPick: (key: string | null) => void;
@@ -169,6 +172,11 @@ export function ColourScene({
   const drive = useRef(makeDrive({ calm, color: new THREE.Color(color) }));
   const swap = useRef<THREE.Group>(null);
   const since = useRef(0);
+  const shadow = useRef<THREE.Group>(null);
+  // 0 while the case stands upright (or upside down), 1 once it is tipped by about 15 degrees or more.
+  const tipped = useRef(0);
+  // The case turns about its own middle, every way round.
+  const middle = node === "air" ? 0.155 : 0.3;
   useEffect(() => {
     drive.current.color.set(color);
   }, [color]);
@@ -185,23 +193,34 @@ export function ColourScene({
       swap.current.position.y = -0.06 * (1 - k);
       swap.current.scale.setScalar(0.94 + 0.06 * k);
     }
+    // The controls rotate the turn group; its X is the tip towards or away from the camera.
+    const tip = swap.current?.parent?.rotation.x ?? 0;
+    tipped.current = Math.min(1, Math.abs(Math.sin(tip)) * 4);
+    // A tipped case would cut through the floor shadow, so the shadow fades while it is tipped.
+    const plane = shadow.current?.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
+    if (plane) plane.material.opacity = 0.4 * (1 - tipped.current);
   });
   return (
     <>
       <Rig
         pose={(p) => {
-          // Sized for the worst turn (a corner pointing at the camera) and the shadow under it, so the
-          // case never meets the stage's edge however far it is spun. Solved numerically for aspects 1 to 4.3.
+          // Upright: sized for the worst turn about the upright axis (a corner pointing at the camera) and the
+          // shadow under it, solved numerically for aspects 1 to 4.3, so the case stays large at rest. Tipped: the
+          // frame holds the sphere around the case (radius about 0.7) with room to spare, however it tumbles.
           const air = node === "air";
-          p.target.set(0, open ? (air ? -0.04 : 0.115) : air ? 0 : 0.14, 0);
+          const t = tipped.current;
+          const sphere = air ? 1.6 : 1.7;
+          p.target.set(0, lerp(open ? (air ? -0.04 : 0.115) : air ? 0 : 0.14, middle, t), 0);
           p.dir.set(0, open ? 0.72 : 0.5, 1);
-          p.w = air ? 1.85 : 1.75;
-          p.h = open ? (air ? 1.34 : 1.47) : air ? 1.12 : 1.29;
+          p.w = lerp(air ? 1.85 : 1.75, sphere, t);
+          p.h = lerp(open ? (air ? 1.34 : 1.47) : air ? 1.12 : 1.29, sphere, t);
+          p.w /= zoom;
+          p.h /= zoom;
         }}
       />
-      <Studio />
-      {/* Turns all the way round about its upright axis and stays where it is let go. No tilt: tipped
-          towards the camera the case grows taller than any framing that keeps it large at rest. */}
+      <Studio shadowRef={shadow} />
+      {/* Turns freely about its middle, every way round, and stays where it is let go. */}
+      <group position={[0, middle, 0]}>
       <PresentationControls
         global
         domElement={domElement ?? undefined}
@@ -209,7 +228,7 @@ export function ColourScene({
         cursor
         speed={2}
         rotation={[0, node === "air" ? 0.55 : -0.45, 0]}
-        polar={[0, 0]}
+        polar={[-Infinity, Infinity]}
         azimuth={[-Infinity, Infinity]}
       >
         <group
@@ -236,9 +255,12 @@ export function ColourScene({
             if (key) onPick(key);
           }}
         >
-          {node === "air" ? <AirNode key="air" drive={drive} /> : <WaterNode key="water" drive={drive} />}
+          <group position={[0, -middle, 0]}>
+            {node === "air" ? <AirNode key="air" drive={drive} /> : <WaterNode key="water" drive={drive} />}
+          </group>
         </group>
       </PresentationControls>
+      </group>
     </>
   );
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Dict } from "@/lib/i18n";
+import type { Dict, Lang } from "@/lib/i18n";
 
 /** A muted preview loops while in view; one tap swaps in the full film with sound, in the same frame. */
-export function Film({ t, calm }: { t: Dict; calm: boolean }) {
+export function Film({ t, lang, calm }: { t: Dict; lang: Lang; calm: boolean }) {
   const f = t.film;
   const frame = useRef<HTMLDivElement>(null);
   const preview = useRef<HTMLVideoElement>(null);
@@ -74,7 +74,8 @@ export function Film({ t, calm }: { t: Dict; calm: boolean }) {
             />
             <video
               ref={film}
-              src="/media/canary-film.mp4"
+              // German visitors get German captions over the English voice.
+              src={lang === "de" ? "/media/canary-film-de.mp4" : "/media/canary-film.mp4"}
               preload="none"
               playsInline
               controls={open}

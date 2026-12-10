@@ -111,14 +111,14 @@ const en = {
   },
   water: {
     scenes: [
-      { title: "Finds the leak.", body: "A probe on the floor is read 20 times a second." },
+      { title: "Finds the leak.", body: "A probe under the slotted top is read 20 times a second." },
       { title: "Shuts the water.", body: "After one second of steady wet readings, it closes the water valve." },
       { title: "Stays shut.", body: "A dry floor doesn’t reopen it. The water comes back only after the floor is dry and someone confirms a reset." },
     ],
     chain: {
       title: "From a wet floor to a closed valve.",
       steps: [
-        { name: "Probe", body: "Water on the floor touches it." },
+        { name: "Probe", body: "Water through the top slots touches it." },
         { name: "Controller", body: "Waits one second to be sure." },
         { name: "Switch", body: "Tells the valve to close." },
         { name: "Valve", body: "Shuts the water and stays shut." },
@@ -157,6 +157,8 @@ const en = {
     nodes: { air: "Air sensor", water: "Water sensor" },
     inside: "Look inside",
     close: "Close the lid",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
     swatches: {
       white: "Cold white",
       graphite: "Graphite",
@@ -212,7 +214,7 @@ const en = {
         esp: {
           name: "The brain",
           model: "ESP32-C3",
-          body: "Reads the floor probe 20 times a second and closes the valve after one second of steady wet readings, with or without Wi-Fi.",
+          body: "Reads the water probe 20 times a second and closes the valve after one second of steady wet readings, with or without Wi-Fi.",
         },
         relay: {
           name: "Valve switch",
@@ -226,9 +228,9 @@ const en = {
         },
         switch: { name: "Power switch", model: "Rocker switch", body: "Turns the sensor on and off." },
         probe: {
-          name: "Floor probe",
+          name: "Water probe",
           model: "Water-level sensor",
-          body: "Lies on the floor. Water bridging its traces reads as a leak.",
+          body: "Sits under the slotted top. Water that runs through the slots and bridges its traces reads as a leak.",
         },
       },
     },
@@ -255,7 +257,7 @@ const en = {
       {
         label: "Senses",
         air: "Carbon monoxide (Winsen ZE03-CO) · Combustible gas (MQ-5) · Smoke and dust: PM1, PM2.5, PM10, plus temperature and humidity (Plantower PMS5003T) · Presence (HLK-LD2410, 24 GHz radar) · Input for a household gas detector",
-        water: "Water-level probe on the floor, read 20 times a second",
+        water: "Water-level probe under the slotted top, read 20 times a second",
       },
       { label: "Acts", air: "Buzzer · RGB light · 0.96-inch OLED screen, 128\u00a0×\u00a064", water: "Relay to the water valve, stays shut until reset · Buzzer" },
       { label: "Alarm", air: "Sounds after 3 s of hazard, stops after 30 s of clean air", water: "Closes the valve after 1 s of steady wet readings" },
@@ -393,14 +395,14 @@ const ro: Dict = {
   },
   water: {
     scenes: [
-      { title: "Găsește scurgerea.", body: "O sondă de pe podea e citită de 20 de ori pe secundă." },
+      { title: "Găsește scurgerea.", body: "O sondă sub capacul cu fante e citită de 20 de ori pe secundă." },
       { title: "Închide apa.", body: "După o secundă de citiri constante de „ud”, închide electrovalva." },
       { title: "Rămâne închisă.", body: "O podea uscată nu redeschide apa. Apa revine doar după ce podeaua e uscată și cineva confirmă resetarea." },
     ],
     chain: {
       title: "De la podeaua udă la robinetul închis.",
       steps: [
-        { name: "Sondă", body: "Apa de pe podea o atinge." },
+        { name: "Sondă", body: "Apa care trece prin fantele capacului o atinge." },
         { name: "Controler", body: "Așteaptă o secundă, ca să fie sigur." },
         { name: "Comutator", body: "Îi spune electrovalvei să se închidă." },
         { name: "Electrovalvă", body: "Oprește apa și rămâne închisă." },
@@ -439,6 +441,8 @@ const ro: Dict = {
     nodes: { air: "Senzor de aer", water: "Senzor de apă" },
     inside: "Vezi înăuntru",
     close: "Închide capacul",
+    zoomIn: "Mărește",
+    zoomOut: "Micșorează",
     swatches: {
       white: "Alb rece",
       graphite: "Grafit",
@@ -494,7 +498,7 @@ const ro: Dict = {
         esp: {
           name: "Creierul",
           model: "ESP32-C3",
-          body: "Citește sonda de pe podea de 20 de ori pe secundă și închide electrovalva după o secundă de citiri constante de „ud”, cu sau fără Wi-Fi.",
+          body: "Citește sonda de apă de 20 de ori pe secundă și închide electrovalva după o secundă de citiri constante de „ud”, cu sau fără Wi-Fi.",
         },
         relay: {
           name: "Comutatorul electrovalvei",
@@ -508,9 +512,9 @@ const ro: Dict = {
         },
         switch: { name: "Întrerupător", model: "Întrerupător basculant", body: "Pornește și oprește senzorul." },
         probe: {
-          name: "Sonda de podea",
+          name: "Sonda de apă",
           model: "Senzor de nivel al apei",
-          body: "Stă pe podea. Apa care leagă traseele sondei e citită ca scurgere.",
+          body: "Stă sub capacul cu fante. Apa care trece prin fante și leagă traseele sondei e citită ca scurgere.",
         },
       },
     },
@@ -536,7 +540,7 @@ const ro: Dict = {
       {
         label: "Simte",
         air: "Monoxid de carbon (Winsen ZE03-CO) · Gaz combustibil (MQ-5) · Fum și praf: PM1, PM2,5, PM10, plus temperatură și umiditate (Plantower PMS5003T) · Prezență (HLK-LD2410, radar de 24 GHz) · Intrare pentru un detector de gaz casnic",
-        water: "Sondă de nivel al apei, pe podea, citită de 20 de ori pe secundă",
+        water: "Sondă de nivel al apei, sub capacul cu fante, citită de 20 de ori pe secundă",
       },
       { label: "Acționează", air: "Buzzer · Lumină RGB · Ecran OLED de 0,96 inchi, 128\u00a0×\u00a064", water: "Releu către electrovalvă, rămâne închisă până la resetare · Buzzer" },
       { label: "Alarmă", air: "Sună după 3 s de pericol, se oprește după 30 s de aer curat", water: "Închide electrovalva după 1 s de citiri constante de „ud”" },
@@ -658,7 +662,7 @@ const de: Dict = {
     watch: "Film ansehen",
     length: "1:30",
     label: "Canary-Produktfilm",
-    caption: "Produktfilm auf Englisch, mit englischen Untertiteln.",
+    caption: "Produktfilm auf Englisch, mit deutschen Untertiteln.",
     play: "Vorschau abspielen",
     pause: "Vorschau anhalten",
   },
@@ -673,14 +677,14 @@ const de: Dict = {
   },
   water: {
     scenes: [
-      { title: "Findet das Leck.", body: "Eine Sonde auf dem Boden wird 20-mal pro Sekunde ausgelesen." },
+      { title: "Findet das Leck.", body: "Eine Sonde unter dem geschlitzten Deckel wird 20-mal pro Sekunde ausgelesen." },
       { title: "Sperrt das Wasser ab.", body: "Misst die Sonde eine Sekunde lang durchgehend Nässe, schließt der Sensor das Wasserventil." },
       { title: "Bleibt zu.", body: "Ein trockener Boden öffnet es nicht wieder. Das Wasser kommt erst zurück, wenn der Boden trocken ist und jemand das Zurücksetzen bestätigt." },
     ],
     chain: {
       title: "Vom nassen Boden zum geschlossenen Ventil.",
       steps: [
-        { name: "Sonde", body: "Wasser auf dem Boden berührt sie." },
+        { name: "Sonde", body: "Wasser, das durch die Schlitze im Deckel läuft, berührt sie." },
         { name: "Steuerung", body: "Wartet eine Sekunde, um sicher zu sein." },
         { name: "Schalter", body: "Gibt dem Ventil den Befehl zu schließen." },
         { name: "Ventil", body: "Sperrt das Wasser ab und bleibt zu." },
@@ -719,6 +723,8 @@ const de: Dict = {
     nodes: { air: "Luftsensor", water: "Wassersensor" },
     inside: "Innen ansehen",
     close: "Deckel schließen",
+    zoomIn: "Vergrößern",
+    zoomOut: "Verkleinern",
     swatches: {
       white: "Kaltweiß",
       graphite: "Graphit",
@@ -774,7 +780,7 @@ const de: Dict = {
         esp: {
           name: "Das Gehirn",
           model: "ESP32-C3",
-          body: "Liest die Bodensonde 20-mal pro Sekunde aus und schließt das Ventil, wenn sie eine Sekunde lang durchgehend Nässe misst, mit oder ohne WLAN.",
+          body: "Liest die Wassersonde 20-mal pro Sekunde aus und schließt das Ventil, wenn sie eine Sekunde lang durchgehend Nässe misst, mit oder ohne WLAN.",
         },
         relay: {
           name: "Ventilschalter",
@@ -788,9 +794,9 @@ const de: Dict = {
         },
         switch: { name: "Ein-/Aus-Schalter", model: "Wippschalter", body: "Schaltet den Sensor ein und aus." },
         probe: {
-          name: "Bodensonde",
+          name: "Wassersonde",
           model: "Wasserstandssensor",
-          body: "Liegt auf dem Boden. Verbindet Wasser ihre Leiterbahnen, gilt das als Leck.",
+          body: "Liegt unter dem geschlitzten Deckel. Läuft Wasser durch die Schlitze und verbindet ihre Leiterbahnen, gilt das als Leck.",
         },
       },
     },
@@ -816,7 +822,7 @@ const de: Dict = {
       {
         label: "Erkennt",
         air: "Kohlenmonoxid (Winsen ZE03-CO) · Brennbares Gas (MQ-5) · Rauch und Staub: PM1, PM2,5, PM10, dazu Temperatur und Luftfeuchtigkeit (Plantower PMS5003T) · Anwesenheit (HLK-LD2410, 24-GHz-Radar) · Eingang für einen Haushalts-Gasmelder",
-        water: "Wasserstandssonde auf dem Boden, 20-mal pro Sekunde ausgelesen",
+        water: "Wasserstandssonde unter dem geschlitzten Deckel, 20-mal pro Sekunde ausgelesen",
       },
       { label: "Reagiert mit", air: "Summer · RGB-Licht · 0,96-Zoll-OLED-Display, 128\u00a0×\u00a064", water: "Relais zum Wasserventil, bleibt bis zum Zurücksetzen zu · Summer" },
       { label: "Alarm", air: "Ertönt nach 3 s Gefahr, verstummt nach 30 s sauberer Luft", water: "Schließt das Ventil nach 1 s durchgehend nasser Messwerte" },

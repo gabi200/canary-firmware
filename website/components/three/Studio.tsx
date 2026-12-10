@@ -2,11 +2,20 @@
 
 import { ContactShadows, Environment, Lightformer, PerspectiveCamera } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { type Ref, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 /** Soft studio light from authored light panels (no network HDR), plus a contact shadow on the floor. */
-export function Studio({ scale = 3.5, opacity = 0.4 }: { scale?: number; opacity?: number }) {
+export function Studio({
+  scale = 3.5,
+  opacity = 0.4,
+  shadowRef,
+}: {
+  scale?: number;
+  opacity?: number;
+  /** The contact shadow's group; its first child is the shadow plane, for scenes that fade it. */
+  shadowRef?: Ref<THREE.Group>;
+}) {
   return (
     <>
       <ambientLight intensity={0.5} />
@@ -18,7 +27,7 @@ export function Studio({ scale = 3.5, opacity = 0.4 }: { scale?: number; opacity
         <Lightformer form="rect" intensity={1.2} position={[0, 1, -6]} scale={[8, 3, 1]} />
         <Lightformer form="rect" intensity={1.6} position={[0, 0.5, 6]} rotation-y={Math.PI} scale={[8, 2, 1]} />
       </Environment>
-      <ContactShadows position={[0, 0, 0]} scale={scale} opacity={opacity} blur={2.4} far={1} resolution={512} color="#1c2230" />
+      <ContactShadows ref={shadowRef} position={[0, 0, 0]} scale={scale} opacity={opacity} blur={2.4} far={1} resolution={512} color="#1c2230" />
     </>
   );
 }

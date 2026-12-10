@@ -46,7 +46,7 @@ export default function Landing({ initialLang }: { initialLang: Lang }) {
         <Why t={t} lang={lang} />
         <AirStory t={t} gl={gl} calm={calm} />
         <Proof t={t} lang={lang} />
-        <Film t={t} calm={calm} />
+        <Film t={t} lang={lang} calm={calm} />
         <Offline t={t} calm={calm} />
         <WaterStory t={t} gl={gl} calm={calm} />
         <Savings t={t} lang={lang} calm={calm} />
