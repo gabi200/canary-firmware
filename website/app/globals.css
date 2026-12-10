@@ -1,0 +1,169 @@
+@import "tailwindcss";
+@import "lenis/dist/lenis.css";
+
+@theme {
+  --color-paper: oklch(0.985 0.002 260);
+  --color-mist: oklch(0.958 0.004 260);
+  --color-ink: oklch(0.21 0.012 265);
+  --color-ink-2: oklch(0.5 0.012 265);
+  --color-night: oklch(0.155 0.008 265);
+  --color-night-2: oklch(0.205 0.01 265);
+  --color-snow: oklch(0.965 0.003 265);
+  --color-snow-2: oklch(0.72 0.01 265);
+  --color-canary: #f2c417;
+  --color-canary-deep: oklch(0.58 0.13 85);
+  --color-oled: #62cdff;
+  /* Device states, as the node's LED and the charts show them. Validated for CVD on paper. */
+  --color-calm: #898c92;
+  --color-warn: #e69825;
+  --color-danger: #b32322;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-soft: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+    scroll-padding-top: 3.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.7 0.01 265 / 0.7) transparent;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+  /* Lenis drives the smoothing; a CSS smooth scroll on top would fight it frame by frame. */
+  html.lenis {
+    scroll-behavior: auto;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    letter-spacing: -0.01em;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    caret-color: var(--color-canary-deep);
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--color-canary) 60%, transparent);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-canary-deep);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  [data-ground="night"] :focus-visible {
+    outline-color: var(--color-canary);
+  }
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    font-weight: 600;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  img,
+  video {
+    max-width: 100%;
+  }
+}
+
+@layer components {
+  .wrap {
+    width: 100%;
+    max-width: 75rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 2.5rem);
+  }
+  .display {
+    font-size: clamp(2.75rem, 7.2vw, 6rem);
+    line-height: 1.02;
+    letter-spacing: -0.038em;
+  }
+  .headline {
+    font-size: clamp(2.25rem, 5.2vw, 4.25rem);
+    line-height: 1.04;
+    letter-spacing: -0.034em;
+  }
+  .title {
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    line-height: 1.12;
+    letter-spacing: -0.022em;
+  }
+  .lead {
+    font-size: clamp(1.1875rem, 1.7vw, 1.375rem);
+    line-height: 1.42;
+    letter-spacing: -0.014em;
+  }
+  .small {
+    font-size: 0.875rem;
+    line-height: 1.45;
+    letter-spacing: -0.003em;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  /* One screen per section: content centred in the space below the fixed nav (3.25rem);
+     taller content just grows. A link jump lands on the section's top edge, under the clear nav. */
+  .section {
+    display: flex;
+    min-height: 100vh;
+    min-height: 100dvh;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: calc(3.25rem + clamp(2.5rem, 7dvh, 5rem));
+    padding-bottom: clamp(2.5rem, 7dvh, 5rem);
+    scroll-margin-top: -3.5rem;
+  }
+  /* A hairline that reads on both grounds. */
+  .rule {
+    border-color: rgb(0 0 0 / 0.1);
+  }
+  [data-ground="night"] .rule {
+    border-color: rgb(255 255 255 / 0.12);
+  }
+  /* The bird hops when its link is pointed at; the shield and the wordmark stay put. */
+  .logo-bird {
+    transform-box: fill-box;
+    transform-origin: 40% 90%;
+    transition: transform 0.18s cubic-bezier(0.4, 0, 1, 1);
+  }
+  a:hover .logo-bird,
+  a:focus-visible .logo-bird {
+    transform: translateY(-7%) rotate(-9deg);
+    transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    a:hover .logo-bird,
+    a:focus-visible .logo-bird {
+      transform: none;
+    }
+  }
+  /* Larger tap target than the visible control, without moving layout. */
+  .hit {
+    position: relative;
+  }
+  .hit::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}

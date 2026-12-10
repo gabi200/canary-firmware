@@ -1,0 +1,17 @@
+# heavy or generated: keep out of git
+node_modules/
+source/footage/
+project/public/media/
+project/public/captures/
+capture/out/
+capture/node_modules/
+renders/
+*.mp4
+*.mov
+# Sources only in git: audio, the built Flutter web capture and photo/contact-sheet material stay local
+*.wav
+project/public/audio/
+capture/mobile_web/
+source/photos/
+source/posters/
+source/logs/*.png

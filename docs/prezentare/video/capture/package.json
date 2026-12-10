@@ -1,0 +1,12 @@
+{
+  "name": "canary-web-capture",
+  "private": true,
+  "type": "module",
+  "description": "Playwright capture of the Canary web console for the product video",
+  "scripts": {
+    "capture": "node capture.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}
