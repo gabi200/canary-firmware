@@ -715,11 +715,14 @@ class RoomVitals extends ConsumerWidget {
       ));
     }
     if (chips.isEmpty) return const SizedBox.shrink();
-    // Up to 3 in one row; 4 as two rows of two so each stays big.
-    final perRow = chips.length == 4 ? 2 : chips.length;
+    // Up to 3 in one row; 4 as two rows of two so each stays big, or in one row
+    // where the card is wide enough (a tablet).
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Column(
+      child: LayoutBuilder(builder: (context, constraints) {
+        final oneRow = constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(_fourAcrossWidth);
+        final perRow = chips.length == 4 && !oneRow ? 2 : chips.length;
+        return Column(
         children: [
           for (var i = 0; i < chips.length; i += perRow)
             Padding(
@@ -737,9 +740,13 @@ class RoomVitals extends ConsumerWidget {
               ),
             ),
         ],
-      ),
+      );
+      }),
     );
   }
+
+  /// The card width from which all four chips fit in one row at normal text size.
+  static const _fourAcrossWidth = 560.0;
 }
 
 /// What the room card's "Air" chip shows: the worst of the air node's

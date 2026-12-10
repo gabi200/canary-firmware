@@ -46,7 +46,7 @@ String roomTileStatus(RoomTileData r) {
 }
 
 /// The resident's rooms as cards, two to a row on a phone (one at large text,
-/// three on a tablet): the room's name, a state mark and one line (its state and
+/// three or four on a tablet): the room's name, a state mark and one line (its state and
 /// the temperature ≈). Tapping a
 /// tile opens the room ([onOpen]); its chevron shows the room's sensors inline
 /// under the tile's row ([open] ids, toggled with [onToggle]).
@@ -64,12 +64,15 @@ class RoomTileGrid extends StatelessWidget {
   final void Function(RoomTileData room) onToggle;
 
   static const _gap = 8.0;
+  static const _wideTile = 190.0;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
-      final minTile = MediaQuery.textScalerOf(context).scale(150);
-      final cols = math.max(1, math.min(3, ((constraints.maxWidth + _gap) / (minTile + _gap)).floor()));
+      final scale = MediaQuery.textScalerOf(context);
+      int fit(double tile) => ((constraints.maxWidth + _gap) / (scale.scale(tile) + _gap)).floor();
+      // A fourth column only where each tile keeps its line ("All clear · ≈ 22 °C") on one row.
+      final cols = fit(_wideTile) >= 4 ? 4 : math.max(1, math.min(3, fit(150)));
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

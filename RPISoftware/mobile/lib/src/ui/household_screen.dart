@@ -14,6 +14,7 @@ import '../state/providers.dart';
 import '../theme.dart';
 import 'invite_accept_screen.dart';
 import 'widgets/one_line_label.dart';
+import 'widgets/adaptive.dart';
 
 /// "Apartamentul meu": who lives in each of the caller's units (with an
 /// account), pending invites (expiry + cancel), inviting someone, leaving.
@@ -60,13 +61,13 @@ class HouseholdScreen extends ConsumerWidget {
     final list = units.valueOrNull;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.householdSettingsTitle)),
-      body: RefreshIndicator(
+      body: ReadableWidth(builder: (_, sides) => RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(householdProvider);
           ref.invalidate(pendingInvitesProvider);
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: sides + const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
             if (list == null && units.hasError)
               Row(children: [
@@ -91,7 +92,7 @@ class HouseholdScreen extends ConsumerWidget {
               ],
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -308,8 +309,8 @@ class _InviteCodeEntryScreenState extends State<InviteCodeEntryScreen> {
     final invalid = _tried && extractInviteCode(_input.text) == null;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.inviteCodeEntry)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: ReadableWidth(builder: (_, sides) => ListView(
+        padding: sides + const EdgeInsets.all(16),
         children: [
           TextField(
             controller: _input,
@@ -336,7 +337,7 @@ class _InviteCodeEntryScreenState extends State<InviteCodeEntryScreen> {
           const SizedBox(height: 16),
           FilledButton(onPressed: _input.text.trim().isEmpty ? null : _continue, child: Text(l10n.inviteContinue)),
         ],
-      ),
+      )),
     );
   }
 }

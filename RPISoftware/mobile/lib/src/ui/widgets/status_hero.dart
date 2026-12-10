@@ -177,7 +177,8 @@ class StatusHeroCard extends StatelessWidget {
           HazardColors.warning,
           status.headline ?? l10n.statusNeedsAttention,
           null,
-          l10n.attentionBody,
+          // No sensors: there is no marked room to point to.
+          status.noSensors ? l10n.statusUnknownBody : l10n.attentionBody,
         ),
       BuildingStatusKind.unknown => (
           HazardColors.unknown,

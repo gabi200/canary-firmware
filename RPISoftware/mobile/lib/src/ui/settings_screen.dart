@@ -10,6 +10,7 @@ import 'household_screen.dart';
 import 'sensor_test_screen.dart';
 import 'widgets/node_commands.dart';
 import 'widgets/language_toggle.dart';
+import 'widgets/adaptive.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -24,7 +25,8 @@ class SettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settings)),
-      body: ListView(
+      body: ReadableWidth(builder: (_, sides) => ListView(
+        padding: sides,
         children: [
           _SectionHeader(l10n.account),
           ListTile(
@@ -139,7 +141,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }

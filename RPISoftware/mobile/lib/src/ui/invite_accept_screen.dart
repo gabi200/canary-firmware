@@ -10,6 +10,7 @@ import '../state/household_providers.dart';
 import '../state/providers.dart';
 import '../theme.dart';
 import 'onboarding_screen.dart';
+import 'widgets/adaptive.dart';
 
 /// Route target of a deep link (`/join/<code>` or `canary://join/<code>`):
 /// signed out, it shows the sign-in screen and keeps the code; once signed
@@ -97,7 +98,7 @@ class _InviteAcceptScreenState extends ConsumerState<InviteAcceptScreen> {
     final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.inviteTitle)),
-      body: FutureBuilder<InvitePreview>(
+      body: ReadableWidth(builder: (_, sides) => FutureBuilder<InvitePreview>(
         future: _preview,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
@@ -110,7 +111,7 @@ class _InviteAcceptScreenState extends ConsumerState<InviteAcceptScreen> {
             );
           }
           if (snap.hasError) {
-            return ListView(padding: const EdgeInsets.all(16), children: [
+            return ListView(padding: sides + const EdgeInsets.all(16), children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Icon(Icons.link_off, color: HazardColors.alarm),
                 const SizedBox(width: 10),
@@ -135,7 +136,7 @@ class _InviteAcceptScreenState extends ConsumerState<InviteAcceptScreen> {
                   subtitle: Text(value, style: TextStyle(fontSize: 17, color: context.palette.text)),
                 );
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: sides + const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               Text(l10n.inviteFrom(inviter), style: const TextStyle(fontSize: 18)),
               Text(p.unitLabel ?? '—', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600)),
@@ -211,7 +212,7 @@ class _InviteAcceptScreenState extends ConsumerState<InviteAcceptScreen> {
             ],
           );
         },
-      ),
+      )),
     );
   }
 }

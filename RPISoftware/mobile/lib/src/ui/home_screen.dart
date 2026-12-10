@@ -14,6 +14,7 @@ import '../state/scope_providers.dart';
 import '../theme.dart';
 import 'alarm_screen.dart';
 import 'room_screen.dart';
+import 'widgets/adaptive.dart';
 import 'widgets/canary_logo.dart';
 import 'widgets/care_hint_card.dart';
 import 'widgets/classification_text.dart';
@@ -107,8 +108,10 @@ class HomeScreen extends ConsumerWidget {
             if (scope.hasPicker) UnitScopeHeader(scope: scope),
             SliverPadding(
               padding: const EdgeInsets.all(16),
-              sliver: SliverList.list(
-                children: [
+              // Wide (a tablet in landscape): status and building on the left, rooms on
+              // the right; otherwise one column, status first.
+              sliver: SliverLayoutBuilder(builder: (context, constraints) {
+                final statusPart = <Widget>[
                   const RealAlarmBanner(),
                   HomeStatusBanner(
                     status: status,
@@ -122,7 +125,8 @@ class HomeScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     const CareHintCard(),
                   ],
-                  const SizedBox(height: 20),
+                ];
+                final roomsPart = <Widget>[
                   FoldHeader(
                     title: l10n.myRooms,
                     expanded: roomsOpen,
@@ -158,7 +162,8 @@ class HomeScreen extends ConsumerWidget {
                             ],
                           ),
                   ),
-                  const SizedBox(height: 16),
+                ];
+                final buildingPart = <Widget>[
                   FoldHeader(
                     title: l10n.buildingSection,
                     expanded: buildingOpen,
@@ -180,9 +185,37 @@ class HomeScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     _PendingRow(pending: state.pending),
                   ],
-                  const SizedBox(height: 24),
-                ],
-              ),
+                ];
+                if (constraints.crossAxisExtent >= kExpandedWidth) {
+                  return SliverToBoxAdapter(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        flex: 2,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          ...statusPart,
+                          const SizedBox(height: 20),
+                          ...buildingPart,
+                        ]),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        flex: 3,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: roomsPart),
+                      ),
+                    ]),
+                  );
+                }
+                return SliverList.list(
+                  children: [
+                    ...statusPart,
+                    const SizedBox(height: 20),
+                    ...roomsPart,
+                    const SizedBox(height: 16),
+                    ...buildingPart,
+                    const SizedBox(height: 24),
+                  ],
+                );
+              }),
             ),
           ],
         ),

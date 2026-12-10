@@ -24,7 +24,7 @@ enum BuildingStatusKind {
 }
 
 class BuildingStatus {
-  const BuildingStatus(this.kind, {this.incident, this.headline, this.unreachable = false});
+  const BuildingStatus(this.kind, {this.incident, this.headline, this.unreachable = false, this.noSensors = false});
   final BuildingStatusKind kind;
   final Incident? incident;
 
@@ -33,6 +33,9 @@ class BuildingStatus {
 
   /// [BuildingStatusKind.unknown] because the summary couldn't be fetched.
   final bool unreachable;
+
+  /// The hub lists no sensor node, so no room can be marked below the card.
+  final bool noSensors;
 
   /// Pill state for [StatusPill]: an incident state or a hub level.
   String get pillState => switch (kind) {
@@ -59,7 +62,7 @@ BuildingStatus buildingStatusOf(IncidentsState incidents, SummaryState summary) 
   final headline = s.headline.isEmpty ? null : s.headline;
   return switch (s.status) {
     'danger' => BuildingStatus(BuildingStatusKind.danger, headline: headline),
-    'attention' => BuildingStatus(BuildingStatusKind.attention, headline: headline),
+    'attention' => BuildingStatus(BuildingStatusKind.attention, headline: headline, noSensors: !s.hasNodes),
     // The hub may know of an incident the list hasn't caught up with yet.
     'ok' when s.activeIncidents > 0 => BuildingStatus(BuildingStatusKind.attention, headline: headline),
     'ok' => const BuildingStatus(BuildingStatusKind.clear),

@@ -92,6 +92,9 @@ class CanaryApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: home,
+      // Start loading the logo bitmaps with the app, so sign-in and the app bar
+      // don't paint without them first.
+      builder: (context, child) => _PrecacheLogos(child: child!),
       // Deep links: /join/<code> (https / web) and /<code> (canary://join/<code>)
       // open the household invite, signing in first if needed.
       onGenerateRoute: (settings) {
@@ -101,4 +104,29 @@ class CanaryApp extends ConsumerWidget {
       },
     );
   }
+}
+
+class _PrecacheLogos extends StatefulWidget {
+  const _PrecacheLogos({required this.child});
+  final Widget child;
+
+  @override
+  State<_PrecacheLogos> createState() => _PrecacheLogosState();
+}
+
+class _PrecacheLogosState extends State<_PrecacheLogos> {
+  var _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    for (final name in const ['lockup-light', 'lockup-dark', 'mark-light', 'mark-dark']) {
+      precacheImage(AssetImage('assets/brand/$name.png'), context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

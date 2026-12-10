@@ -443,6 +443,17 @@ ThemeData buildTheme({Brightness brightness = Brightness.light}) {
             color: s.contains(WidgetState.selected) ? p.accentText : p.muted,
           )),
     ),
+    // The tablet form of the bottom bar (ResidentShell): the same colours and type.
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: p.ground,
+      elevation: 0,
+      indicatorColor: p.raised,
+      indicatorShape: control,
+      selectedLabelTextStyle: text.labelMedium!.copyWith(color: p.text, fontWeight: FontWeight.w600),
+      unselectedLabelTextStyle: text.labelMedium!.copyWith(color: p.muted, fontWeight: FontWeight.w500),
+      selectedIconTheme: IconThemeData(size: 22, color: p.accentText),
+      unselectedIconTheme: IconThemeData(size: 22, color: p.muted),
+    ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : p.muted),
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : p.raised),

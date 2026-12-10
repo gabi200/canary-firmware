@@ -8,6 +8,7 @@ import '../services/api_client.dart';
 import '../state/account_providers.dart';
 import '../state/dashboard_providers.dart';
 import '../theme.dart';
+import 'widgets/adaptive.dart';
 
 /// "Contul meu": name, phone and email are editable (`PATCH /me`, only changed
 /// fields); username, role and apartment are read-only. For every role.
@@ -99,9 +100,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final me = async.valueOrNull;
     if (me != null && _original?.userId != me.userId) _load(me);
 
+    // Pushed full screen: centre the form at a readable width on a tablet.
+    final sides = readableInsets(MediaQuery.sizeOf(context).width);
     final Widget body;
     if (me == null) {
-      body = ListView(padding: const EdgeInsets.all(16), children: [
+      body = ListView(padding: sides + const EdgeInsets.all(16), children: [
         if (async.isLoading)
           const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
         else
@@ -141,7 +144,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       ];
 
       body = ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: sides + const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           TextField(
             controller: _name,

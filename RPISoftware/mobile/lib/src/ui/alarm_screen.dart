@@ -18,6 +18,7 @@ import '../state/incident_controller.dart';
 import '../state/location_providers.dart';
 import '../state/providers.dart';
 import '../theme.dart';
+import 'widgets/adaptive.dart';
 import 'widgets/floor_plan_sketch.dart';
 import 'widgets/classification_text.dart';
 import 'widgets/home_banner.dart';
@@ -156,9 +157,19 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen> {
     // The advice band: the fill darkened by the scrim ink (18%).
     final band = Color.alphaBlend(const Color(0x2E000000), fill);
 
-    return Scaffold(
-      backgroundColor: palette.ground,
-      body: CustomScrollView(slivers: [
+    // Wide (a tablet, or a phone on its side): the check-in in a column on the right,
+    // so it never covers the route; otherwise a bar at the bottom.
+    final side = MediaQuery.sizeOf(context).width >= kExpandedWidth;
+    final checkIn = _CheckInBar(
+      side: side,
+      submitting: _submitting,
+      checkedInAs: _checkedInAs,
+      household: HouseholdCheckIn(incidentId: widget.incidentId),
+      onCheckIn: _checkIn,
+      onChange: () => setState(() => _checkedInAs = null),
+      onCall: _call112,
+    );
+    final guidance = CustomScrollView(slivers: [
           SliverToBoxAdapter(child: ColoredBox(
             color: fill,
             child: SafeArea(
@@ -356,15 +367,17 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen> {
               ],
             )),
           ),
-        ]),
-      bottomNavigationBar: _CheckInBar(
-        submitting: _submitting,
-        checkedInAs: _checkedInAs,
-        household: HouseholdCheckIn(incidentId: widget.incidentId),
-        onCheckIn: _checkIn,
-        onChange: () => setState(() => _checkedInAs = null),
-        onCall: _call112,
-      ),
+        ]);
+
+    return Scaffold(
+      backgroundColor: palette.ground,
+      body: side
+          ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: guidance),
+              SizedBox(width: _CheckInBar.sideWidth, child: checkIn),
+            ])
+          : guidance,
+      bottomNavigationBar: side ? null : checkIn,
     );
   }
 }
@@ -388,11 +401,15 @@ class _StaticFallback extends StatelessWidget {
 }
 
 class _CheckInBar extends StatelessWidget {
-  const _CheckInBar({required this.submitting, required this.checkedInAs,
+  const _CheckInBar({this.side = false, required this.submitting, required this.checkedInAs,
     required this.household,
     required this.onCheckIn, required this.onChange, required this.onCall});
+  /// The right-hand column of a wide screen ([sideWidth]) instead of the bottom bar.
+  final bool side;
   final bool submitting;
   final CheckInStatus? checkedInAs;
+
+  static const sideWidth = 360.0;
 
   /// "Who else is at home?", shown here once the resident has checked in.
   final Widget household;
@@ -404,12 +421,14 @@ class _CheckInBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final palette = context.palette;
-    return SafeArea(top: false, child: Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.48),
+    return SafeArea(top: side, left: !side, child: Container(
+      constraints: side ? null : BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.48),
       decoration: BoxDecoration(color: palette.panel,
-        border: Border(top: BorderSide(color: palette.hairlineStrong))),
+        border: side
+            ? Border(left: BorderSide(color: palette.hairlineStrong))
+            : Border(top: BorderSide(color: palette.hairlineStrong))),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+        padding: side ? const EdgeInsets.all(16) : const EdgeInsets.fromLTRB(16, 12, 16, 10),
         child: checkedInAs != null
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [

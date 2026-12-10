@@ -17,6 +17,7 @@ import '../theme.dart';
 import 'widgets/node_commands.dart';
 import 'widgets/status_pill.dart';
 import 'widgets/unit_scope_bar.dart';
+import 'widgets/adaptive.dart';
 
 /// "Testează-mi senzorii" (resident: own apartment) / "Testează senzorii"
 /// (manager: whole building, narrowed by the apartment picker pinned on top).
@@ -105,13 +106,13 @@ class _SensorTestScreenState extends ConsumerState<SensorTestScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(manager ? l10n.testBuildingSensors : l10n.testMySensors)),
-      body: RefreshIndicator(
+      body: ReadableWidth(builder: (_, sides) => RefreshIndicator(
         onRefresh: () => ref.read(summaryProvider.notifier).refresh(),
         child: CustomScrollView(
           slivers: [
             if (scope.hasPicker) UnitScopeHeader(scope: scope),
             SliverPadding(
-              padding: const EdgeInsets.all(16),
+              padding: sides + const EdgeInsets.all(16),
               sliver: SliverList.list(
                 children: [
                   if (summary == null)
@@ -169,7 +170,7 @@ class _SensorTestScreenState extends ConsumerState<SensorTestScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

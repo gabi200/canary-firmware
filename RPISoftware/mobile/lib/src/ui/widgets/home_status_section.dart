@@ -9,6 +9,7 @@ import '../../state/providers.dart';
 import '../../state/scope_providers.dart';
 import '../../theme.dart';
 import '../sensor_chart_page.dart';
+import 'adaptive.dart';
 import 'floor_plan_sketch.dart';
 import 'node_commands.dart';
 import 'sensor_tiles.dart';
@@ -91,12 +92,14 @@ class HomeStatusSection extends ConsumerWidget {
               labelOf: labelOf,
               onOpenNode: (node, label) => openNodeSheet(context, node, sheetLabelOf(node.zoneId, label)),
             ),
-          ] else
-            for (final zone in scope.hasPicker ? [for (final r in scope.shown) r.zone] : summary.zones)
-              if (zone.nodes.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                RoomCard(zone: zone, label: labelOf(zone), sheetLabel: sheetLabelOf(zone.zoneId, labelOf(zone))),
-              ],
+          ] else ...[
+            const SizedBox(height: 12),
+            _RoomCards(cards: [
+              for (final zone in scope.hasPicker ? [for (final r in scope.shown) r.zone] : summary.zones)
+                if (zone.nodes.isNotEmpty)
+                  RoomCard(zone: zone, label: labelOf(zone), sheetLabel: sheetLabelOf(zone.zoneId, labelOf(zone))),
+            ]),
+          ],
         ],
       ],
     );
@@ -146,6 +149,37 @@ class _OverallCard extends StatelessWidget {
 }
 
 String _plainLabel(ZoneSummary z) => z.zoneLabel.isNotEmpty ? z.zoneLabel : prettyZone(null, z.zoneId);
+
+/// The room cards one under another; on a wide screen ([kExpandedWidth]) in two
+/// columns, filled left, right, left, ... so the order still reads across.
+class _RoomCards extends StatelessWidget {
+  const _RoomCards({required this.cards});
+  final List<Widget> cards;
+
+  static const _gap = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final columns = constraints.maxWidth >= kExpandedWidth ? 2 : 1;
+      Widget column(int c) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = c; i < cards.length; i += columns) ...[
+                if (i >= columns) const SizedBox(height: _gap),
+                cards[i],
+              ],
+            ],
+          );
+      if (columns == 1) return column(0);
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: column(0)),
+        const SizedBox(width: _gap),
+        Expanded(child: column(1)),
+      ]);
+    });
+  }
+}
 
 /// One room: a status dot and its name, the big "vital" chips, then a row per
 /// sensor (tap: the sensor sheet with charts and test buttons). Used by the

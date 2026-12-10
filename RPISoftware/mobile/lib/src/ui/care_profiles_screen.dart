@@ -11,6 +11,7 @@ import '../state/dashboard_providers.dart';
 import '../theme.dart';
 import 'household_screen.dart';
 import 'widgets/one_line_label.dart';
+import 'widgets/adaptive.dart';
 
 IconData careNeedIcon(CareNeed need) => switch (need) {
       CareNeed.reducedMobility => Icons.elderly,
@@ -75,17 +76,17 @@ class CareProfilesScreen extends ConsumerWidget {
     }
     return Scaffold(
       appBar: AppBar(title: Text(l10n.careProfileTitle)),
-      body: RefreshIndicator(
+      body: ReadableWidth(builder: (_, sides) => RefreshIndicator(
         onRefresh: () => ref.read(careProfilesProvider.notifier).refresh(),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: sides + const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
             ...content,
             const SizedBox(height: 20),
             _PrivacyNote(text: l10n.carePrivacyNote),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -314,8 +315,8 @@ class _CareProfileFormScreenState extends ConsumerState<CareProfileFormScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(existing == null ? l10n.careNewTitle : l10n.careEditTitle)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      body: ReadableWidth(builder: (_, sides) => ListView(
+        padding: sides + const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           SizedBox(
             width: double.infinity,
@@ -445,7 +446,7 @@ class _CareProfileFormScreenState extends ConsumerState<CareProfileFormScreen> {
           const SizedBox(height: 16),
           _PrivacyNote(text: l10n.carePrivacyNote),
         ],
-      ),
+      )),
     );
   }
 }
