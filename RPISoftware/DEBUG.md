@@ -300,7 +300,7 @@ id tells you who it is: sensors connect as `<device-name>-<6 hex chip id>`
 | Who | Cause | Fix |
 |---|---|---|
 | a sensor | user/password typed wrong in its portal (the password field is write-only: "leave blank to keep") | re-enter both in the portal; issue a new password with `scripts/pi_setup.sh --rotate <user>` if unsure |
-| a sensor | user never created | `scripts/pi_setup.sh <user>` (it reloads a running broker; otherwise `docker compose kill -s SIGHUP mosquitto`) |
+| a sensor | user never created | `scripts/pi_setup.sh <user>` (it reloads a running broker; otherwise `docker compose exec mosquitto kill -HUP 1`; never `docker compose kill -s SIGHUP`, which stops the broker coming back after a reboot) |
 | backend / simulators | `CANARY_MQTT_PASSWORD` in `.env` changed but the broker's file was not updated | `scripts/pi_setup.sh`, then `docker compose up -d` |
 | anything | anonymous client (no user configured) | every client needs a login: `allow_anonymous false` |
 

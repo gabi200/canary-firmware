@@ -419,7 +419,9 @@ note "broker users updated in mosquitto/config/passwd: $HUB_USER${issued[*]+ ${i
 
 compose=(docker compose -f "$ROOT/docker-compose.yml")
 if "${compose[@]}" ps --status running --services 2>/dev/null | grep -qx mosquitto; then
-  "${compose[@]}" kill -s SIGHUP mosquitto >/dev/null 2>&1 &&
+  # Not `compose kill -s SIGHUP`: Docker marks a killed container as manually stopped, whatever the
+  # signal, and `restart: unless-stopped` then leaves the broker down after the next reboot.
+  "${compose[@]}" exec -T mosquitto kill -HUP 1 >/dev/null 2>&1 &&
     note "reloaded the running broker: new passwords work now"
 fi
 

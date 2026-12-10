@@ -308,7 +308,7 @@ phone screen follows within 5 s. Details for presenting: [`docs/DEMO.md`](./docs
 | Raw history retention | hourly, the backend deletes raw status documents, readings and occupancy older than `CANARY_RETENTION_DAYS` (default 14; `0` keeps everything). Incidents, their events, check-ins and the audit log are never deleted |
 | Postgres instead of SQLite | set `CANARY_DATABASE_URL=postgresql+asyncpg://canary:<password>@<host>:5432/canary` in `.env` (you run that Postgres; SQLite is plenty for one building). Timescale hypertables are created only if that server has the extension. There are no migrations: a database created by an earlier version of the hub needs `ALTER TABLE sensor_readings ALTER COLUMN seq TYPE bigint;` once (`seq` holds the device uptime in ms). Redis is not used |
 | New `hub` password | delete the `CANARY_MQTT_PASSWORD` line from `.env`, `scripts/pi_setup.sh`, then `docker compose up -d` |
-| Remove a sensor's login | `docker run --rm --network none --entrypoint mosquitto_passwd -v "$PWD/mosquitto/config:/mosquitto/config" eclipse-mosquitto:2 -D /mosquitto/config/passwd air-kitchen` (ignore the "owner is not root" warning), then `docker compose kill -s SIGHUP mosquitto` |
+| Remove a sensor's login | `docker run --rm --network none --entrypoint mosquitto_passwd -v "$PWD/mosquitto/config:/mosquitto/config" eclipse-mosquitto:2 -D /mosquitto/config/passwd air-kitchen` (ignore the "owner is not root" warning), then `docker compose exec mosquitto kill -HUP 1` |
 
 ### 1.10 Security notes
 
