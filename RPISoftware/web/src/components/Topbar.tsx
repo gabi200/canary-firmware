@@ -7,6 +7,7 @@ import { tokenLabel } from "../lib/labels";
 import { BuildingIcon, SensorIcon, SignOutIcon, SirenIcon, SlidersIcon } from "./Icons";
 import { DemoDirectorDrawer } from "./DemoDirectorDrawer";
 import { LangToggle } from "./LangToggle";
+import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 
 const active = ({ isActive }: { isActive: boolean }) => (isActive ? "active" : "");
@@ -32,7 +33,7 @@ export function Rail({ connected }: { connected: boolean }) {
   return (
     <aside className="rail">
       <div className="brand">
-        Canary<span className="dot">.</span>
+        <Logo />
       </div>
       <nav className="nav">
         {/* a technician installs rooms and sensors: no incident consoles */}

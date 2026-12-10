@@ -29,20 +29,6 @@ class DemoChip extends ConsumerWidget {
   }
 }
 
-/// The Canary wordmark's yellow dot, before the title on the resident's bar.
-class WordmarkDot extends StatelessWidget {
-  const WordmarkDot({super.key});
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: context.palette.wordmarkDot, shape: BoxShape.circle),
-        ),
-      );
-}
-
 /// Shown in demo mode while an incident is open in the real building, so a
 /// real alarm is never hidden by the demo. No button: phones cannot switch.
 class RealAlarmBanner extends ConsumerWidget {

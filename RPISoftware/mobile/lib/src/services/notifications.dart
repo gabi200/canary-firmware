@@ -35,7 +35,9 @@ class Notifications {
   Future<void> init(AppLocalizations l10n) async {
     _l10n = l10n;
     if (_ready) return;
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    // Status-bar icon: alpha-only silhouette. The launcher icon is adaptive on API 26+, which
+    // Android cannot use here (it crashes SystemUI on 8.0).
+    const android = AndroidInitializationSettings('@drawable/ic_stat_canary');
     const ios = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,

@@ -115,7 +115,6 @@ class CanaryPalette extends ThemeExtension<CanaryPalette> {
     required this.safeText,
     required this.attentionText,
     required this.alarmText,
-    required this.wordmarkDot,
   });
 
   static const light = CanaryPalette(
@@ -134,7 +133,6 @@ class CanaryPalette extends ThemeExtension<CanaryPalette> {
     safeText: Color(0xFF17723A),
     attentionText: Color(0xFF875800),
     alarmText: Color(0xFFC0262C),
-    wordmarkDot: Color(0xFFD99A00),
   );
 
   static const darkPalette = CanaryPalette(
@@ -153,7 +151,6 @@ class CanaryPalette extends ThemeExtension<CanaryPalette> {
     safeText: Color(0xFF56C878),
     attentionText: Color(0xFFE3B54A),
     alarmText: Color(0xFFFF7B72),
-    wordmarkDot: Color(0xFFF2C417),
   );
 
   final bool dark;
@@ -171,7 +168,6 @@ class CanaryPalette extends ThemeExtension<CanaryPalette> {
   final Color safeText;
   final Color attentionText;
   final Color alarmText;
-  final Color wordmarkDot;
 
   /// Cards, sheets and the alarm screen's body.
   Color get surface => panel;

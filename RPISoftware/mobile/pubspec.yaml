@@ -39,6 +39,8 @@ flutter:
   generate: true
   assets:
     - assets/signs/
+    # Logo (brand/scripts/apps-export.mjs); 2.0x/ and 3.0x/ variants are picked up automatically.
+    - assets/brand/
   fonts:
     - family: Inter
       fonts:

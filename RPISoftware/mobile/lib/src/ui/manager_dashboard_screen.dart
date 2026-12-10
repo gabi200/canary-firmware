@@ -11,6 +11,7 @@ import '../state/scope_providers.dart';
 import '../theme.dart';
 import 'sensor_test_screen.dart';
 import 'settings_screen.dart';
+import 'widgets/canary_logo.dart';
 import 'widgets/mode_strip.dart';
 import 'widgets/classification_text.dart';
 import 'widgets/flashing_evacuate_banner.dart';
@@ -101,7 +102,7 @@ class _ManagerDashboardScreenState extends ConsumerState<ManagerDashboardScreen>
     return Scaffold(
       appBar: AppBar(
         title: Row(children: [
-          const WordmarkDot(),
+          const CanaryLogo(),
           const SizedBox(width: 10),
           Flexible(child: Text(session?.buildingId ?? 'Canary')),
         ]),

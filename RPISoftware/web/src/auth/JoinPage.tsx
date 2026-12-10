@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 
 import { CheckIcon, ClockIcon, CopyIcon, HomeIcon, WarningIcon } from "../components/Icons";
 import { LangToggle } from "../components/LangToggle";
+import { Logo } from "../components/Logo";
 import { useT } from "../i18n";
 
 /** Invitation codes as the backend issues them (anything else is not a valid link). */
@@ -77,7 +78,7 @@ export function JoinPage() {
       <div className="join-card">
         <div className="join-top">
           <div className="brand join-brand">
-            Canary<span className="dot">.</span>
+            <Logo />
           </div>
           <LangToggle />
         </div>

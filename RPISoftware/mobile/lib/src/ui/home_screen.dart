@@ -14,6 +14,7 @@ import '../state/scope_providers.dart';
 import '../theme.dart';
 import 'alarm_screen.dart';
 import 'room_screen.dart';
+import 'widgets/canary_logo.dart';
 import 'widgets/care_hint_card.dart';
 import 'widgets/classification_text.dart';
 import 'widgets/home_banner.dart';
@@ -86,9 +87,9 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         // The resident's home ("Ap. 12 · Etaj 3"), the picked one with several,
-        // after the wordmark's yellow dot.
+        // after the Canary mark.
         title: Row(children: [
-          const WordmarkDot(),
+          const CanaryLogo(),
           const SizedBox(width: 10),
           Flexible(child: Text(home.unit(scope.unit?.id)?.title ?? home.title ?? l10n.appTitle)),
         ]),

@@ -26,8 +26,8 @@ void main() {
 
     await tester.pump(); // the (fake) hub search completes
 
-    // Expect to find "Canary" text on the onboarding screen
-    expect(find.text('Canary'), findsWidgets);
+    // Expect to find the Canary logo on the onboarding screen
+    expect(find.bySemanticsLabel('Canary'), findsWidgets);
   });
 }
 

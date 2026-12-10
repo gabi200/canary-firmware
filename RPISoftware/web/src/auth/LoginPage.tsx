@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { config } from "../config";
 import { Card } from "../components/Card";
 import { LangToggle } from "../components/LangToggle";
+import { Logo } from "../components/Logo";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { useT } from "../i18n";
 import { useAuth } from "./AuthContext";
@@ -36,7 +37,7 @@ export function LoginPage() {
         <div className="box">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 4 }}>
             <div className="brand">
-              Canary<span className="dot">.</span>
+              <Logo />
             </div>
             <div className="btn-row">
               <LangToggle />

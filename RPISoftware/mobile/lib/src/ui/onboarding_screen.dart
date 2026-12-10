@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n.dart';
 import '../state/providers.dart';
+import 'widgets/canary_logo.dart';
 import 'widgets/language_toggle.dart';
 import '../theme.dart';
 
@@ -64,16 +65,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(color: context.palette.wordmarkDot, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 10),
-                    Text('Canary', style: Theme.of(context).textTheme.headlineLarge),
-                  ]),
-                  const SizedBox(height: 6),
+                  const Align(alignment: AlignmentDirectional.centerStart, child: CanaryLogo(lockup: true)),
+                  const SizedBox(height: 14),
                   Text(l10n.onboardingTagline,
                       style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: context.palette.textSecondary)),
                   const SizedBox(height: 32),
