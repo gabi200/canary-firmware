@@ -159,6 +159,7 @@ const en = {
     close: "Close the lid",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
+    home: "Reset view",
     swatches: {
       white: "Cold white",
       graphite: "Graphite",
@@ -443,6 +444,7 @@ const ro: Dict = {
     close: "Închide capacul",
     zoomIn: "Mărește",
     zoomOut: "Micșorează",
+    home: "Poziția inițială",
     swatches: {
       white: "Alb rece",
       graphite: "Grafit",
@@ -725,6 +727,7 @@ const de: Dict = {
     close: "Deckel schließen",
     zoomIn: "Vergrößern",
     zoomOut: "Verkleinern",
+    home: "Ansicht zurücksetzen",
     swatches: {
       white: "Kaltweiß",
       graphite: "Graphit",

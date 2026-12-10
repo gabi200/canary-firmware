@@ -1,9 +1,8 @@
 "use client";
 
-import { PresentationControls } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import type { MotionValue } from "motion/react";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { AIR_STEPS, stepOf } from "@/lib/story";
 import { AirNode } from "./AirNode";
@@ -143,12 +142,96 @@ function partAt(e: ThreeEvent<PointerEvent | MouseEvent>) {
 }
 
 /** One sensor on a turntable the visitor can drag; its shell takes the chosen PLA colour. Opened, its parts can be picked. */
+// Unwinds an angle into (-PI, PI].
+const unwind = (a: number) => THREE.MathUtils.euclideanModulo(a + Math.PI, 2 * Math.PI) - Math.PI;
+
+/**
+ * Dragging across the stage turns the case about its upright axis, dragging up or down tips it, every way round; it
+ * eases to where it is let go. A second finger is left to the pinch zoom. A new `home` (or sensor) eases it back to
+ * its first turn, unwinding whole turns so it comes the short way round.
+ */
+function Turntable({
+  el,
+  turn,
+  home,
+  calm,
+  onTurn,
+  children,
+}: {
+  el: HTMLElement | null;
+  turn: number;
+  home: number;
+  calm: boolean;
+  onTurn?: () => void;
+  children: ReactNode;
+}) {
+  const group = useRef<THREE.Group>(null);
+  const aim = useRef({ x: 0, y: turn });
+  const told = useRef(onTurn);
+  useEffect(() => {
+    told.current = onTurn;
+  }, [onTurn]);
+
+  useEffect(() => {
+    aim.current = { x: 0, y: turn };
+    const g = group.current;
+    if (!g) return;
+    if (calm) return void g.rotation.set(0, turn, 0);
+    g.rotation.x = unwind(g.rotation.x);
+    g.rotation.y = turn + unwind(g.rotation.y - turn);
+  }, [home, turn, calm]);
+
+  useEffect(() => {
+    if (!el) return;
+    const fingers = new Set<number>();
+    let last: [number, number] | null = null;
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      fingers.add(e.pointerId);
+      last = fingers.size === 1 ? [e.clientX, e.clientY] : null;
+    };
+    const move = (e: PointerEvent) => {
+      if (!last || !fingers.has(e.pointerId)) return;
+      // A drag across the whole stage is a full turn.
+      aim.current.y += ((e.clientX - last[0]) / el.clientWidth) * 2 * Math.PI;
+      aim.current.x += ((e.clientY - last[1]) / el.clientHeight) * 2 * Math.PI;
+      last = [e.clientX, e.clientY];
+      told.current?.();
+    };
+    const up = (e: PointerEvent) => {
+      fingers.delete(e.pointerId);
+      last = null;
+    };
+    el.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [el]);
+
+  useFrame((_, dt) => {
+    const g = group.current;
+    if (!g) return;
+    g.rotation.x = THREE.MathUtils.damp(g.rotation.x, aim.current.x, 9, dt);
+    g.rotation.y = THREE.MathUtils.damp(g.rotation.y, aim.current.y, 9, dt);
+  });
+
+  return <group ref={group}>{children}</group>;
+}
+
 export function ColourScene({
   node,
   color,
   open,
   calm,
   zoom = 1,
+  home = 0,
+  onTurn,
   domElement,
   picked,
   onPick,
@@ -159,6 +242,10 @@ export function ColourScene({
   calm: boolean;
   /** Above 1 brings the case closer, below 1 pushes it away; the camera eases there. */
   zoom?: number;
+  /** Changing it brings the case back to where it started, the short way round. */
+  home?: number;
+  /** Called when a drag turns the case. */
+  onTurn?: () => void;
   domElement: HTMLElement | null;
   picked: string | null;
   onPick: (key: string | null) => void;
@@ -221,16 +308,7 @@ export function ColourScene({
       <Studio shadowRef={shadow} />
       {/* Turns freely about its middle, every way round, and stays where it is let go. */}
       <group position={[0, middle, 0]}>
-      <PresentationControls
-        global
-        domElement={domElement ?? undefined}
-        enabled={!!domElement}
-        cursor
-        speed={2}
-        rotation={[0, node === "air" ? 0.55 : -0.45, 0]}
-        polar={[-Infinity, Infinity]}
-        azimuth={[-Infinity, Infinity]}
-      >
+      <Turntable el={domElement} turn={node === "air" ? 0.55 : -0.45} home={home} calm={calm} onTurn={onTurn}>
         <group
           ref={swap}
           onPointerMove={(e) => {
@@ -259,7 +337,7 @@ export function ColourScene({
             {node === "air" ? <AirNode key="air" drive={drive} /> : <WaterNode key="water" drive={drive} />}
           </group>
         </group>
-      </PresentationControls>
+      </Turntable>
       </group>
     </>
   );

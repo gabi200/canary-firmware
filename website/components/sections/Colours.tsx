@@ -74,6 +74,10 @@ export function Colours({ t, gl, calm }: { t: Dict; gl: boolean | null; calm: bo
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  // Bumped by the reset button; `moved` says whether there is anything to reset.
+  const [home, setHome] = useState(0);
+  const [moved, setMoved] = useState(false);
+  const turned = useCallback(() => setMoved(true), []);
   const zoomBy = useCallback((f: number) => setZoom((z) => Math.min(ZOOM.max, Math.max(ZOOM.min, z * f))), []);
   const strip = useRef<HTMLDivElement>(null);
   const hex = PLA.find((p) => p.value === swatch)!.hex;
@@ -189,10 +193,27 @@ export function Colours({ t, gl, calm }: { t: Dict; gl: boolean | null; calm: bo
             </div>
           }
         >
-          <ColourScene node={node} color={hex} open={open} calm={calm} zoom={zoom} domElement={stage} picked={picked} onPick={setPicked} />
+          <ColourScene node={node} color={hex} open={open} calm={calm} zoom={zoom} home={home} onTurn={turned} domElement={stage} picked={picked} onPick={setPicked} />
         </Scene3D>
         {gl && (
           <div className="absolute bottom-2 right-5 flex gap-2 md:right-8">
+            <button
+              type="button"
+              aria-label={c.home}
+              title={c.home}
+              disabled={!moved && zoom === 1}
+              onClick={() => {
+                setHome((h) => h + 1);
+                setZoom(1);
+                setMoved(false);
+              }}
+              className="relative mr-2 grid size-10 place-items-center rounded-full bg-black/[0.055] text-ink transition-[background-color,scale,opacity] duration-150 before:absolute before:-inset-1 hover:bg-black/[0.09] active:scale-[0.94] disabled:pointer-events-none disabled:opacity-35"
+            >
+              <svg viewBox="0 0 24 24" className="size-[1.125rem]" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+            </button>
             {(
               [
                 { label: c.zoomOut, f: 1 / ZOOM.step, off: zoom <= ZOOM.min, d: "M5 12h14" },
@@ -206,7 +227,7 @@ export function Colours({ t, gl, calm }: { t: Dict; gl: boolean | null; calm: bo
                 title={b.label}
                 disabled={b.off}
                 onClick={() => zoomBy(b.f)}
-                className="grid size-10 place-items-center rounded-full bg-black/[0.055] text-ink transition-[background-color,scale,opacity] duration-150 hover:bg-black/[0.09] active:scale-[0.94] disabled:pointer-events-none disabled:opacity-35"
+                className="relative grid size-10 place-items-center rounded-full bg-black/[0.055] text-ink transition-[background-color,scale,opacity] duration-150 before:absolute before:-inset-1 hover:bg-black/[0.09] active:scale-[0.94] disabled:pointer-events-none disabled:opacity-35"
               >
                 <svg viewBox="0 0 24 24" className="size-[1.125rem]" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" aria-hidden>
                   <path d={b.d} />
@@ -226,6 +247,7 @@ export function Colours({ t, gl, calm }: { t: Dict; gl: boolean | null; calm: bo
               setNode(v);
               setPicked(null);
               setZoom(1);
+              setMoved(false);
             }}
             options={[
               { value: "air", label: c.nodes.air },
